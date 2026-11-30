@@ -3,13 +3,14 @@ const Catalog = window.GAME_DB;
 let DB = Catalog, T = DB.ui;
 function foundingDefaults() {
   const d=Catalog.startup;
-  return {name:Catalog.ui.defaultName,sector:d.defaultSector,funding:d.defaultFunding,climate:d.defaultClimate};
+  return {name:Catalog.ui.defaultName,sector:d.defaultSector,region:d.defaultRegion,funding:d.defaultFunding,climate:d.defaultClimate};
 }
 function initialCapital(sector,funding) {
   return Math.round((Catalog.startup.funding[funding].cash ?? Catalog.finance.startingCash)*(sector.capitalScale??1));
 }
 function configureCompany(settings) {
-  const choice=Catalog.sectors[settings.sector];
+  const choice=Catalog.sectors[settings.sector], region=Catalog.regions[settings.region]||Catalog.regions[Catalog.startup.defaultRegion];
+  const district=region.port+' · '+region.district, localize=text=>text.replaceAll(Catalog.ui.legacyRegionPort,region.port);
   const goods=choice.goods||Catalog.goods,raw=choice.raw||Catalog.raw,products=choice.products||Catalog.products;
   const scale=choice.capitalScale??1;
   const firms=Catalog.ai.firms.map((f,i)=>{
@@ -17,12 +18,22 @@ function configureCompany(settings) {
     const identity=choice.firms?.[i];
     return {...f,[f.raw?'raw':'product']:item,...(identity?{name:identity[0],style:identity[1]}:{})};
   });
-  const sites=Catalog.sites.map(a=>a.firm?{...a,name:firms.find(f=>f.id===a.firm).name}:{...a,name:choice.siteNames?.[a.id]||a.name,price:Math.round(a.price*scale),daily:Math.round(a.daily*scale)});
+  const sites=Catalog.sites.map((asset,i)=>{
+    const zone=region.zone[i%region.zone.length];
+    if(asset.firm) return {...asset,zone,name:firms.find(f=>f.id===asset.firm).name};
+    const rate=scale*region.rent;
+    return {...asset,zone,name:localize(choice.siteNames?.[asset.id]||asset.name),price:Math.round(asset.price*rate),daily:Math.round(asset.daily*rate)};
+  });
   const events=Catalog.economy.events.map(e=>e.id==='shortage'?{...e,...choice.shock}:e);
-  const routes=Object.fromEntries(Object.entries(Catalog.trade.routes).map(([k,r],i)=>[k,{...r,name:choice.routes?.[i]||r.name,freight:Math.round(r.freight*(choice.freight??1))}]));
+  const routes=choice.workflow?.resourceRoutes||Object.fromEntries(Object.entries(Catalog.trade.routes).map(([k,r],i)=>[k,{
+    ...r,name:choice.routes?.[i]||r.name,freight:Math.round(r.freight*(choice.freight??1)*region.freight)
+  }]));
   T={...Catalog.ui,...choice.labels,missionHints:Catalog.ui.missionHints.map((hint,i)=>choice.labels?.missionHints?.[i]||hint)};
-  DB={...Catalog,ui:T,sector:choice,company:settings.name,raw,products,goods:{...goods},sites,
-    channels:choice.channels||Catalog.development.legacyChannels,
+  for(const [key,value] of Object.entries(T)) if(typeof value==='string') T[key]=localize(value);
+  T.mapTitle=district;T.sceneCode=region.code;
+  const channels=(choice.channels||Catalog.development.legacyChannels).map(channel=>({...channel,name:localize(channel.name)}));
+  DB={...Catalog,ui:T,sector:choice,region:district,regionProfile:region,company:settings.name,raw,products,goods:{...goods},sites,channels,
+    map:{...Catalog.map,seed:region.seed},
     finance:{...Catalog.finance,startingCash:initialCapital(choice,settings.funding),creditLimit:Catalog.finance.creditLimit*scale,loanUnit:Catalog.finance.loanUnit*scale,goalProfit:Catalog.finance.goalProfit*scale},
     operations:{...Catalog.operations,batch:choice.batch||Catalog.operations.batch},
     ai:{...Catalog.ai,firms,cash:Catalog.ai.cash*scale,supplierCash:Catalog.ai.supplierCash*scale,reserve:Catalog.ai.reserve*scale},
@@ -36,6 +47,7 @@ const site = id => DB.sites.find(f => f.id === id);
 const profile = id => DB.ai.firms.find(f => f.id === id);
 const firmName = id => id === 'player' ? DB.company : profile(id)?.name || DB.trade.foreignName;
 const familyOf = k => DB.goods[k].family || k;
+const gameDate = day => new Date(Date.parse(DB.calendar.epoch)+(day-1)*DB.calendar.dayMs);
 const marketPrice = (s, k) => s.market[familyOf(k)].price;
 const productKeys = () => Object.keys(DB.goods).filter(k=>DB.goods[k].bom);
 const unitSpace = k => DB.sector.mode==='digital' && DB.goods[k].bom ? 0 : DB.goods[k].space ?? 1;
@@ -55,6 +67,20 @@ function cash(s, f, amount, label) {
     s.ledger.unshift({day:s.day, amount, label, balance:f.cash});
     s.ledger.length = Math.min(s.ledger.length, DB.finance.logLimit);
   }
+}
+function creditSale(s,f,amount,label) {
+  cash(s,f,amount,label);
+  if(f.id==='player') s.revenue=(s.revenue||0)+amount;
+}
+function recordFinances(s) {
+  const history=s.financeHistory??=[];
+  const point={day:s.day,revenue:s.revenue||0,profit:s.player.profit,cash:s.player.cash};
+  if(history.at(-1)?.day===s.day) history[history.length-1]=point;
+  else history.push(point);
+  if(history.length>DB.finance.history) history.shift();
+}
+function marketEntry(g) {
+  return {price:g.base,history:[g.base],use:(g.supply||g.demand)*DB.market.initialRawUse,bought:0,demand:g.demand||0};
 }
 function addStock(f, k, qty, totalCost) {
   if (!qty) return;
@@ -87,7 +113,7 @@ function newGame(seed = (Date.now() >>> 0), settings=foundingDefaults()) {
   const p = Object.assign(company('player', DB.finance.startingCash), {sites:[], lines:0, docks:0, built:false, plans:{}, reorder:{}, catalog:[], milestones:DB.ui.missionSteps.map(() => false)});
   const s = {designs:{}, guideStep:0, version:DB.version, setup:{...settings}, seed, day:1, player:p, firms:{}, foreign:blank(), market:{}, fx:DB.trade.fx, events:[], nextEvent:DB.economy.first, demand:1, cargos:[], ledger:[], news:[], over:false};
   for (const [k, g] of entries(DB.goods)) {
-    s.market[k] = {price:g.base, history:[g.base], use:(g.supply || g.demand) * DB.market.initialRawUse, bought:0, demand:g.demand || 0};
+    s.market[k] = marketEntry(g);
     s.foreign[k] = DB.trade.importStock;
   }
   for (const def of DB.ai.firms) {
@@ -109,6 +135,7 @@ function newGame(seed = (Date.now() >>> 0), settings=foundingDefaults()) {
     s.events.push({id:initial.id,name:initial.name,target:null,end:s.day+initial.duration});
     s.demand=initial.factor;news(s,'typeMarket',initial.name,initial.detail);
   }
+  recordFinances(s);
   return s;
 }
 function requireOffice(s) { if (!s.player.sites.includes('office')) fail('requiresOffice'); }

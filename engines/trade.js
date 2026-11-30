@@ -4,7 +4,11 @@ function quote(s, k, route, qty, buyer='player') {
   const t = DB.trade, r = t.routes[route], foreign = route !== 'road';
   if (!DB.raw.includes(k) || !r || !Number.isInteger(qty) || qty < 1) fail('invalid');
   const supplier = supplierOf(k), seller = s.firms[supplier.id];
-  const unit = Math.round(foreign ? DB.goods[k].base*t.importCost*s.fx/t.fx : marketPrice(s,k));
+  const service=workflow()?.resourceRates;
+  const unit = Math.round(service ? marketPrice(s,k)*service[route] :
+    foreign ? DB.goods[k].base*t.importCost*s.fx/t.fx : marketPrice(s,k));
+  if(service) return {qty,k,route,seller:foreign?'foreign':seller.id,stock:foreign?s.foreign[k]:seller.stock[k],
+    unit,tariff:0,freight:0,landed:unit,total:qty*unit,days:r.days};
   const tariff = foreign ? Math.round(unit*t.tariff) : 0;
   const facilitySite = buyer === 'player' ? site('office') : DB.sites.find(a=>a.firm === buyer);
   const sourceSite = DB.sites.find(a=>a.firm === seller.id);
@@ -58,7 +62,7 @@ function resell(s,k,qty) {
   if(qty>q.limit) fail('noBuyer');
   const total=q.unit*qty;
   p.stock[k]-=qty; p.profit+=qty*(q.unit-p.basis[k]);
-  addStock(f,k,qty,total); cash(s,f,-total,T.rawSpend); cash(s,p,total,T.buyback+' · '+DB.goods[k].short);
+  addStock(f,k,qty,total); cash(s,f,-total,T.rawSpend); creditSale(s,p,total,T.buyback+' · '+DB.goods[k].short);
 }
 function contractQuote(s,k,id) {
   const buyer=s.firms[id], d=profile(id);
@@ -79,7 +83,7 @@ function contract(s,k,id,qty) {
   if(qty>p.stock[k]) fail('exportEmpty');
   if(qty>q.limit) fail('noBuyer');
   const landed=q.unit+DB.trade.routes.road.freight;
-  cash(s,buyer,-landed*qty,T.contract);cash(s,p,q.unit*qty,T.contract+' · '+firmName(id));
+  cash(s,buyer,-landed*qty,T.contract);creditSale(s,p,q.unit*qty,T.contract+' · '+firmName(id));
   p.stock[k]-=qty;p.profit+=(q.unit-p.basis[k])*qty;p.milestones[3]=true;
   buyer.quotes[k]??=marketPrice(s,k);
   s.cargos.push({owner:id,k,qty,cost:landed,from:'player',route:'road',due:s.day+DB.trade.contractLead});

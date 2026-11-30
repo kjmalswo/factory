@@ -3,7 +3,7 @@ function day(s) {
   requireOffice(s);
   if(s.over) fail('insolvent');
   s.day++;
-  advanceProject(s);
+  advanceProject(s);advanceDesigns(s);
   economyDay(s); supplyDay(s);
   const companies=makers(s), rivals=companies.filter(f=>f!==s.player && !f.retired);
   // Rotating purchase priority prevents a permanent first mover in a shortage.
@@ -32,5 +32,6 @@ function day(s) {
   }
   const p=s.player;
   p.milestones[5] ||= p.profit>=DB.finance.goalProfit;
+  recordFinances(s);
   if(p.cash<0) {s.over=true;news(s,'typeOps',T.insolvent,T.failedHelp);}
 }

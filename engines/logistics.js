@@ -8,7 +8,7 @@ function logisticsDay(s) {
     if(c.due>s.day) continue;
     const f = c.owner==='player' ? s.player : s.firms[c.owner];
     if(c.route==='export') {
-      cash(s,f,c.qty*c.receivable,T.shipped+' · '+DB.goods[c.k].short);
+      creditSale(s,f,c.qty*c.receivable,T.shipped+' · '+DB.goods[c.k].short);
       f.profit+=c.qty*(c.receivable-c.cost); f.volume+=c.qty; f.sold[c.k]+=c.qty;
       if(f.id==='player') f.milestones[3]=true;
       c.qty=0; continue;

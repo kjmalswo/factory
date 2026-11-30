@@ -2,8 +2,9 @@
 const Harbor = (() => {
   const m=DB.map, t=m.tile, h=t/2, scale=m.renderScale;
   const iso=(x,y,z=0)=>[(x-y)*t,(x+y)*h-z];
-  const noise=(x,y,n=0)=>{const a=Math.sin(x*127.1+y*311.7+n*74.7+m.seed)*43758.5453;return a-Math.floor(a);};
-  let ctx, origin=[0,0], atlas, atlasSector, atlasOffset, canvas, state, pick, hover, hovered, hot=[], frame, last=0;
+  const noise=(x,y,n=0)=>{const a=Math.sin(x*127.1+y*311.7+n*74.7+(atlasRegion?.seed??m.seed))*43758.5453;return a-Math.floor(a);};
+  let ctx, origin=[0,0], atlas, atlasSector, atlasRegion, atlasOffset, canvas, state, pick, hover, hovered, hot=[], frame, last=0;
+  let animationMs=0, pulse;
   let center=m.center.slice(), zi=m.initialZoom, drag=null;
   const keys=new Set();
   function poly(color,pts) {
@@ -147,7 +148,10 @@ const Harbor = (() => {
   }
   function draw(now) {
     if(!canvas || !canvas.isConnected) return;
-    const dt=Math.min(m.maxFrame,(now-last)/1000);last=now;
+    const dt=Math.max(0,Math.min(m.maxFrame,(now-last)/1000));last=now;
+    const {s,id,hint,running}=state();
+    if(running) animationMs+=dt*1000;
+    pulse?.(now);
     const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
     const dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
     if(dx||dy) move(dx*m.pan*dt,dy*m.pan*dt);
@@ -159,13 +163,12 @@ const Harbor = (() => {
     ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#4d858a';ctx.fillRect(0,0,w,height);
     ctx.setTransform(zoom,0,0,zoom,ox,oy);ctx.drawImage(atlas,-atlasOffset[0],-atlasOffset[1]);
     origin=[0,0];
-    if(state().s.player.built) {const a=site('plot');building(a.x,a.y,'factory');}
+    if(s.player.built) {const a=site('plot');building(a.x,a.y,'factory');}
     for(let i=0;i<m.roadsY.length;i++){
-      const y=m.roadsY[i],x=(now/3200+i*7)%(m.waterX-2);
+      const y=m.roadsY[i],x=(animationMs/m.trafficMs+i*m.trafficSpacing)%(m.waterX-2);
       box(x,y+.2,.55,.27,0,1.8,i%2?brick:white);
     }
     hot=[];
-    const {s,id,hint}=state();
     for(const a of DB.sites) {
       const active=id===a.id||hovered===a.id||hint===a.id;
       const owned=s.player.sites.includes(a.id),ownColor='#9fd5a8',openColor='#f5a759';
@@ -197,9 +200,12 @@ const Harbor = (() => {
     hovered=null;hover?.(null);
     if(canvas) canvas.classList.remove('map-hit');
   }
-  function mount(el,read,onPick,onHover) {
-    stop();canvas=el;state=read;pick=onPick;hover=onHover;
-    if(!atlas || atlasSector!==DB.sector){atlasSector=DB.sector;makeAtlas();}
+  function mount(el,read,onPick,onHover,updateClock) {
+    stop();canvas=el;state=read;pick=onPick;hover=onHover;pulse=updateClock;last=performance.now();
+    const region=state().region||DB.regionProfile;
+    if(!atlas || atlasSector!==DB.sector || atlasRegion!==region){
+      atlasSector=DB.sector;atlasRegion=region;animationMs=0;makeAtlas();
+    }
     canvas.onpointerdown=e=>{
       clearHover();canvas.setPointerCapture(e.pointerId);
       drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};

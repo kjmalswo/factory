@@ -4,22 +4,27 @@ function channelForm(p) {
   return select('channel',T.retailChannel,options(DB.channels.map((_,i)=>i),p.channel??0,i=>DB.channels[i].name))+
     row(T.channelFee,(c.fee*DB.development.percent).toFixed(1)+'%')+row(T.channelLimit,pcs(channelCapacity(p)))+row(T.channelReach,c.reach+'×')+'<p>'+T.retailInfo+'</p>';
 }
+function designChoices() {
+  const config=workflow(), rules=DB.development;
+  return {tierLabel:config?.tierLabel||T.tier,finishLabel:config?.finishLabel||T.finish,
+    tierName:id=>config?.tierNames[id]||rules.tiers[id].name,finishName:id=>config?.finishNames[id]||rules.finishes[id].name};
+}
 function designSummary(d) {
-  const rules=DB.development,technologies=[techNames()[0],...d.techs.map(k=>nodeName(rules.nodes[k]))];
-  return row(T.family,DB.goods[d.family].name)+row(T.subtype,variants(d.family)[d.subtype])+row(T.tier,rules.tiers[d.tier].name)+row(T.finish,rules.finishes[d.finish].name)+row(T.appliedTech,technologies.join(' · '));
+  const rules=DB.development,spec=designChoices(),technologies=[techNames()[0],...d.techs.map(k=>nodeName(rules.nodes[k]))];
+  return row(T.family,DB.goods[d.family].name)+row(T.subtype,variants(d.family)[d.subtype])+row(spec.tierLabel,spec.tierName(d.tier))+row(spec.finishLabel,spec.finishName(d.finish))+row(T.appliedTech,technologies.join(' · '));
 }
 function designNumbers(d) {
   const g=blueprint(d),q=quoteDesign(S,g),r=DB.development;
   const valid=Number.isFinite(d.margin)&&d.margin>=r.marginMin&&d.margin<=r.marginMax;
   return entries(g.bom).map(([k,n])=>row(DB.goods[k].name,pcs(n))).join('')+
-    row(T.workRequired,g.work)+row(T.conversion,won(g.conversion))+
+    row(T.prototypeDays,prototypeDays(g,d)+' '+T.dayUnit)+row(T.workRequired,g.work)+row(T.conversion,won(g.conversion))+
     (DB.sector.licenseRun?row(T.digitalReference,pcs(DB.sector.licenseRun)):'')+
     row(T.previewCost,won(q.unit))+row(T.costRatio,valid?(r.percent-d.margin)+'%':'—')+
     row(T.targetMargin,valid?d.margin+'%':'—')+row(T.designPrice,valid?won(q.price):'—')+
     row(T.designFee,won(developmentCost(r.designFee)))+'<p>'+T.priceNote+'</p>';
 }
 function designView() {
-  const d=U.design??=defaultDesign(), r=DB.development;
+  const d=U.design??=defaultDesign(), r=DB.development,spec=designChoices();
   const techs=entries(r.nodes).filter(([id,n])=>n.tech && S.player.completed?.includes(id)).map(([id,n])=>{
     const selected=d.techs.includes(id), full=d.techs.length>=r.techSlots;
     return '<label class="tech-choice" title="'+n.desc+'"><input type="checkbox" data-tech="'+id+'" '+
@@ -31,10 +36,11 @@ function designView() {
   const number=Number.isFinite(d.margin)?(pricing==='costRatio'?r.percent-d.margin:d.margin):'';
   const fields='<form id="design-form"><label class="field">'+T.designName+'<input name="designName" required maxlength="'+r.nameLimit+'" value="'+esc(d.name)+'"></label>'+
     select('family',T.family,options(DB.products,d.family,k=>DB.goods[k].name))+select('subtype',T.subtype,options(variants(d.family).map((_,i)=>i),d.subtype,i=>variants(d.family)[i]))+
-    select('tier',T.tier,options(Object.keys(r.tiers),d.tier,k=>r.tiers[k].name))+select('finish',T.finish,options(Object.keys(r.finishes),d.finish,k=>r.finishes[k].name))+
+    select('tier',spec.tierLabel,options(Object.keys(r.tiers),d.tier,spec.tierName))+select('finish',spec.finishLabel,options(Object.keys(r.finishes),d.finish,spec.finishName))+
     select('priceBasis',T.pricingBasis,options(['targetMargin','costRatio'],pricing,k=>T[k]))+'<label class="field">'+T.pricingValue+'<input type="number" required name="designRatio" min="'+min+'" max="'+max+'" value="'+number+'"></label>'+
-    '<fieldset class="tech-set"><legend>'+T.appliedTech+'</legend>'+tag(techNames()[0],'green')+(techs||'<p>'+T.noUnlockedTech+'</p>')+'</fieldset><p>'+techLimit+' '+T.techHint+'</p><button class="wide primary" type="submit">'+T.newDesign+icon('arrow',16)+'</button></form>';
-  const list=entries(S.designs||{}).map(([id,d])=>btn('designedSku',itemLogo(id)+'<span>'+esc(d.name)+'</span>'+tag(variants(d.family)[d.subtype]),'good','data-id="'+id+'"')).join('');
+    '<div class="recommendation">'+btn('recommendMargin',T.forecast,'text-link flash-candidate','title="'+T.forecastBasis+'"')+'</div>'+
+    '<fieldset class="tech-set"><legend>'+T.appliedTech+'</legend>'+tag(techNames()[0],'green')+(techs||'<p>'+T.noUnlockedTech+'</p>')+'</fieldset><p>'+techLimit+' '+T.techHint+'</p><button class="wide primary" type="submit" data-next="register">'+T.prototypeQueued+icon('arrow',16)+'</button></form>';
+  const list=entries(S.designs||{}).map(([id,d])=>btn('designedSku',itemLogo(id)+'<span>'+esc(d.name)+'</span>'+tag(S.player.unlocked.includes(id)?variants(d.family)[d.subtype]:T.prototypeWaiting),'good','data-id="'+id+'"')).join('');
   return '<div class="two-col">'+panel(T.design,'<p>'+T.designHelp+'</p>'+fields)+panel(T.designPrice,'<div id="design-numbers">'+designNumbers(d)+'</div>')+'</div>'+panel(T.designReady,list?'<div class="goods-list">'+list+'</div>':empty(T.emptyDesign));
 }
 function treeStatus(id,node,p) {

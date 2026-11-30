@@ -2,6 +2,7 @@
 const developmentCost = amount => Math.round(amount*(DB.sector.capitalScale??1));
 const techNames = () => DB.sector.technologies||DB.development.techNames;
 const nodeName = node => typeof node.tech==='number' ? techNames()[node.tech] : node.name;
+const workflow = () => DB.sector.workflow;
 const variants = family => DB.sector.categories?.[family] || DB.development.legacySubtype;
 function channelFor(f) {
   const channel=DB.channels[f.channel??0];
@@ -37,7 +38,10 @@ function blueprint(d) {
   if(factors.some(n=>!n?.tech)) fail('noTech');
   const multiplier=key=>factors.reduce((v,node)=>v*(node[key]??1),1);
   const bom={...base.bom};
-  if(tier.extraMaterial) bom[DB.raw[0]]=(bom[DB.raw[0]]||0)+tier.extraMaterial;
+  if(workflow()?.tierBom) {
+    const scale=workflow().tierBom[d.tier]*workflow().finishBom[d.finish];
+    for(const k of Object.keys(bom)) bom[k]=Math.max(1,Math.ceil(bom[k]*scale));
+  } else if(tier.extraMaterial) bom[DB.raw[0]]=(bom[DB.raw[0]]||0)+tier.extraMaterial;
   const materialSavings=sum(factors.map(node=>node.materialSaving||0));
   for(let i=0;i<materialSavings;i++){
     const [material, units]=entries(bom).reduce((largest,item)=>item[1]>largest[1]?item:largest);
@@ -53,6 +57,26 @@ function quoteDesign(s,g) {
   const unit=DB.sector.licenseRun ? cost/DB.sector.licenseRun : cost;
   return {cost,unit,price:Math.round(unit/(1-g.margin/DB.development.percent))};
 }
+function prototypeDays(g,d) {
+  const config=DB.development.prototype;
+  return Math.min(config.maxDays,config.baseDays+Math.ceil(g.work/config.workPerDay)+d.techs.length*config.techDays);
+}
+function suggestMargin(s,d) {
+  const g=blueprint(d), {unit}=quoteDesign(s,g), market=marketPrice(s,d.family);
+  const cfg=DB.development.marginGuide, channel=channelFor(s.player);
+  const adjusted=market*cfg.marketShare*Math.pow(g.quality,cfg.qualityPower)/(1-channel.fee);
+  const retail=clamp(adjusted,market*cfg.minPriceFactor,market*cfg.maxPriceFactor);
+  const {percent,marginMin,marginMax}=DB.development;
+  return clamp(Math.round(percent*(1-unit/retail)),marginMin,marginMax);
+}
+function advanceDesigns(s) {
+  const p=s.player;
+  for(const [id,d] of entries(s.designs||{})){
+    if(d.readyDay==null||d.readyDay>s.day||p.unlocked.includes(id)) continue;
+    p.unlocked.push(id);
+    news(s,'typeOps',T.prototypeDone,d.name);
+  }
+}
 function registerDesign(s,draft) {
   requireOffice(s);
   const rules=DB.development,p=s.player;
@@ -65,18 +89,28 @@ function registerDesign(s,draft) {
   const g=blueprint(d), fee=developmentCost(rules.designFee), id=T.skuPrefix+(Object.keys(s.designs||{}).length+1);
   afford(p,fee);
   cash(s,p,-fee,T.newDesign);p.profit-=fee;
+  d.readyDay=s.day+prototypeDays(g,d);
   (s.designs??={})[id]=d;DB.goods[id]=g;
   for(const f of [p,...values(s.firms)]) {
     for(const key of ['stock','basis','sold','loyalty','exportUsed']) f[key][id]=0;
   }
-  p.unlocked.push(id);p.catalog.push(id);p.quotes[id]=1;p.retailShare[id]=DB.operations.retailShares[0];
-  news(s,'typeOps',T.newDesign,d.name);
+  p.catalog.push(id);
+  p.plans[id]={qty:defaultMonthlyQty(),month:null,queued:0};p.quotes[id]=1;p.retailShare[id]=DB.operations.retailShares[0];
+  news(s,'typeOps',T.prototypeQueued,d.name);
   return id;
 }
 function restoreIndustry(s) {
+  s.setup.region??=Catalog.startup.defaultRegion;
   configureCompany(s.setup);
+  for(const [id,g] of entries(DB.goods)){
+    s.market[id]??=marketEntry(g);
+    s.foreign[id]??=DB.trade.importStock;
+  }
   for(const [id,d] of entries(s.designs||{})) DB.goods[id]=blueprint(d);
   const p=s.player;
+  for(const f of [p,...values(s.firms)]) for(const id of Object.keys(DB.goods)){
+    for(const key of ['stock','basis','sold','loyalty','exportUsed']) f[key][id]??=0;
+  }
   if(!p.catalog){
     // Keep legacy lines with an economic history; the old unused starter is removed.
     const legacy=DB.products.filter(id=>p.unlocked.includes(id) && (
@@ -87,4 +121,9 @@ function restoreIndustry(s) {
     p.catalog=[...Object.keys(s.designs||{}),...legacy];
     p.unlocked=p.unlocked.filter(id=>p.catalog.includes(id));
   }
+  const calendar=monthInfo(s.day);
+  for(const [id,limit] of entries(p.plans??={})){
+    if(typeof limit==='number') p.plans[id]={qty:Math.min(DB.planning.monthlyLimit,limit*calendar.days),month:null,queued:0};
+  }
+  recordFinances(s);
 }

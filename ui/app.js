@@ -9,7 +9,7 @@ function restore(){
   } catch {}
   return null;
 }
-let S=restore(), timer=null, toastTimer=null, founding=!S, draft=foundingDefaults();
+let S=restore(), timer=null, clockStarted=0, clockFraction=0, toastTimer=null, founding=!S, draft=foundingDefaults();
 const U={page:null,site:'office',material:DB.raw[0],buyer:DB.ai.firms.find(d=>!d.raw).id,contractQty:DB.operations.batch[0],resaleQty:DB.trade.lots[0],raw:DB.raw[0],product:S?.player.catalog[0],sku:S?.player.catalog[0],tab:'raw',route:'road',qty:DB.trade.lots[0],batch:DB.operations.batch[0],exportQty:DB.trade.lots[0],firm:DB.ai.firms[0].id,speed:0};
 const root=document.getElementById('app');
 document.title=T.title;
@@ -18,17 +18,28 @@ function notice(msg) {
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800);
 }
 function save(announce=false){
-  try{localStorage.setItem(saveKey,JSON.stringify(S));if(announce)notice(T.saved);}
+  try{recordFinances(S);localStorage.setItem(saveKey,JSON.stringify(S));if(announce)notice(T.saved);}
   catch{notice(T.saveFail);}
 }
-function stopClock(){clearInterval(timer);timer=null;}
-function tick() {
-  try {day(S);if(S.over)stopClock();save();render();}
-  catch(error){stopClock();notice(error.message);render();}
+function clockProgress(now=performance.now()) {
+  return timer===null?clockFraction:clamp(clockFraction+(now-clockStarted)/DB.calendar.speeds[U.speed],0,1);
 }
-function runClock(){
-  requireOffice(S);if(S.over)fail('insolvent');
-  timer=setInterval(tick,DB.calendar.speeds[U.speed]);
+function stopClock() {
+  clockFraction=clockProgress();clearTimeout(timer);timer=null;
+}
+function tick() {
+  const running=timer!==null;
+  stopClock();clockFraction=0;
+  try{
+    day(S);save();
+    if(running && !S.over) runClock();
+    render();
+  }catch(error){stopClock();notice(error.message);render();}
+}
+function runClock() {
+  requireOffice(S);if(S.over) fail('insolvent');
+  clockStarted=performance.now();
+  timer=setTimeout(tick,(1-clockFraction)*DB.calendar.speeds[U.speed]);
 }
 function toggleClock() {
   if(timer) stopClock();
@@ -45,7 +56,7 @@ function render() {
   const selection=inputName?[focus.selectionStart,focus.selectionEnd]:null;
   if(founding) {
     root.innerHTML=foundingScreen(draft,!!S);
-    Harbor.mount(document.getElementById('found-canvas'),()=>({s:{player:{sites:[]}},id:'office'}),()=>{});
+    Harbor.mount(document.getElementById('found-canvas'),()=>({s:{player:{sites:[]}},id:'office',region:Catalog.regions[draft.region]}),()=>{});
     return;
   }
   const opening=U.focusWindow;
@@ -131,6 +142,7 @@ root.addEventListener('beforeinput',e=>{
 });
 root.addEventListener('input',e=>{
   if(e.target.name==='loanAmount'){formatLoanAmount(e.target);return;}
+  if(e.target.name==='monthlyQuantity') (U.monthlyDraft??={})[U.sku]=e.target.value;
   if(e.target.name==='designName')U.design.name=e.target.value;
   if(e.target.name==='designRatio'){
     const r=DB.development;
@@ -140,6 +152,15 @@ root.addEventListener('input',e=>{
   if(e.target.name==='companyName'){draft.name=e.target.value;e.target.setCustomValidity('');}
 });
 root.addEventListener('submit',e=>{
+  if(e.target.id==='monthly-form'){
+    e.preventDefault();
+    try{
+      setMonthlyPlan(S,U.sku,e.target.elements.monthlyQuantity.valueAsNumber);
+      if(U.monthlyDraft) delete U.monthlyDraft[U.sku];
+      save();render();notice(T.monthlySaved);
+    }catch(err){notice(err.message);}
+    return;
+  }
   if(e.target.id==='loan-form'){
     e.preventDefault();
     const borrow=e.submitter?.value!=='repay';
@@ -155,7 +176,7 @@ root.addEventListener('submit',e=>{
     try{
       if(S.over)fail('insolvent');
       const id=registerDesign(S,U.design);
-      U.sku=id;U.product=id;U.design=defaultDesign();save();nav('production');render();notice(T.designSaved);
+      U.sku=id;U.product=id;U.design=defaultDesign();save();nav('production');render();notice(T.prototypeStarted);
     }catch(err){notice(err.message);}
     return;
   }
@@ -165,15 +186,16 @@ root.addEventListener('submit',e=>{
   if(!name){field.setCustomValidity(T.setupValidation);field.reportValidity();return;}
   if(S && !confirm(T.resetConfirm))return;
   const settings={...draft,name};
-  S=newGame(Date.now()>>>0,settings);founding=false;stopClock();
-  Object.assign(U,{design:null,priceBasis:'targetMargin',node:null,loanAmount:'',windowPositions:{},batch:DB.operations.batch[0],exportQty:DB.trade.lots[0],qty:DB.trade.lots[0],resaleQty:DB.trade.lots[0],contractQty:DB.operations.batch[0],route:'road',raw:DB.raw[0],product:null,sku:null,material:DB.raw[0],site:'office',tab:'raw',speed:0});
+  S=newGame(Date.now()>>>0,settings);founding=false;stopClock();clockFraction=0;
+  Object.assign(U,{monthlyDraft:{},design:null,priceBasis:'targetMargin',node:null,loanAmount:'',windowPositions:{},batch:DB.operations.batch[0],exportQty:DB.trade.lots[0],qty:DB.trade.lots[0],resaleQty:DB.trade.lots[0],contractQty:DB.operations.batch[0],route:'road',raw:DB.raw[0],product:null,sku:null,material:DB.raw[0],site:'office',tab:'raw',speed:0});
   Harbor.focus('office');nav(null);save();render();
 });
 root.addEventListener('change',e=>{
   if(founding){
-    if(['sector','funding','climate'].includes(e.target.name)){
+    if(['sector','region','funding','climate'].includes(e.target.name)){
       draft[e.target.name]=e.target.value;
       if(e.target.name==='sector'){render();root.querySelector('input[name="sector"]:checked')?.focus({preventScroll:true});}
+      if(e.target.name==='region'){render();root.querySelector('select[name="region"]')?.focus({preventScroll:true});}
     }
     return;
   }
@@ -199,30 +221,32 @@ root.addEventListener('change',e=>{
     if(S.over){render();return;}
     const policy=key==='rate'?S.player.quotes:(S.player.retailShare??={});
     policy[U.product]=Number(e.target.value);save();
-  } else if(['repeat','target','ceiling','priority'].includes(key)){
+  } else if(['target','ceiling','priority'].includes(key)){
     try {
       requireOffice(S);
       if(S.over)fail('insolvent');
-      if(key==='repeat'){
-        if(!S.player.unlocked.includes(U.sku))fail('locked');
-        (S.player.plans??={})[U.sku]=Number(e.target.value);
-      } else {
-        const rule=(S.player.reorder??={})[U.material]??={target:0,ceiling:DB.planning.initialCeiling,priority:DB.planning.routes[0]};
-        rule[key]=key==='priority'?e.target.value:Number(e.target.value);
-      }
+      const rule=(S.player.reorder??={})[U.material]??={target:0,ceiling:DB.planning.initialCeiling,priority:DB.planning.routes[0]};
+      rule[key]=key==='priority'?e.target.value:Number(e.target.value);
       save();
     }catch(err){notice(err.message);}
   } else if(key==='site'){U.site=e.target.value;Harbor.focus(U.site);}
   else U[key]=['route','buyer','material'].includes(key)?e.target.value:Number(e.target.value);
   render();
 });
+function queueManualProduction() {
+  const p=S.player,k=U.sku,qty=U.batch;
+  if(p.unlocked.includes(k) && missingFor(S,k,qty) && (DB.sector.mode!=='assembly'||p.milestones[4])){
+    p.materialRequest={k,qty};save();render();fail('missionIssue');
+  }
+  enqueue(S,p,k,qty);
+}
 root.addEventListener('click',e=>{
   const button=e.target.closest('button[data-act]');if(!button)return;
   const action=button.dataset.act,id=button.dataset.id,p=S?.player;
   try{
     const commands={
       project:()=>startProject(S,id),acquire:()=>acquire(S,id),build:()=>improve(S,'build'),lines:()=>improve(S,'lines'),docks:()=>improve(S,'docks'),
-      contract:()=>contract(S,U.product,U.buyer,U.contractQty),resell:()=>resell(S,U.raw,U.resaleQty),order:()=>purchase(S,p,U.raw,U.route,U.qty),make:()=>enqueue(S,p,U.sku,U.batch),
+      contract:()=>contract(S,U.product,U.buyer,U.contractQty),resell:()=>resell(S,U.raw,U.resaleQty),order:()=>purchase(S,p,U.raw,U.route,U.qty),make:()=>queueManualProduction(),
       export:()=>shipExport(S,p,U.product,U.exportQty)
     };
     if(commands[action]){
@@ -241,7 +265,7 @@ root.addEventListener('click',e=>{
       case 'fullscreen':void toggleFullscreen();return;
       case 'siteList':nav('site');break;
       case 'clock':toggleClock();break;
-      case 'speed':U.speed=(U.speed+1)%DB.calendar.speeds.length;if(timer){stopClock();runClock();}break;
+      case 'speed':{const running=timer!==null;stopClock();U.speed=(U.speed+1)%DB.calendar.speeds.length;if(running) runClock();break;}
       case 'next':tick();return;
       case 'save':save(true);return;
       case 'download':void downloadGame();return;
@@ -252,11 +276,14 @@ root.addEventListener('click',e=>{
       case 'zoomOut':Harbor.zoom(-1);return;
       case 'good':U.tab=DB.raw.includes(id)?'raw':'products';U[U.tab==='raw'?'raw':'product']=id;nav('market');break;
       case 'marketTab':U.tab=id;break;
+      case 'buyMaterial':U.raw=id;U.tab='raw';nav('market');break;
+      case 'recommendMargin':U.design.margin=suggestMargin(S,U.design);notice(T.forecastUsed);break;
       case 'designedSku':U.sku=id;nav('production');break;
       case 'sku':U.sku=id;break;
       case 'firm':U.firm=id;nav('firms');break;
       case 'firmMap':U.site=DB.sites.find(a=>a.firm===U.firm).id;Harbor.focus(U.site);nav('site');break;
       case 'goal':doGoal();break;
+      case 'missionGo':openObjective();break;
     }
     render();
   }catch(err){notice(err.message);}

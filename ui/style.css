@@ -129,3 +129,54 @@
 .tree-point.last-column .node-tip{left:auto;right:0;transform:none}
 @media(max-width:800px){.world-paused{top:57px;right:12px}}
 @media(max-width:480px){.world-paused{top:46px}}
+.found-finance{grid-template-columns:repeat(3,minmax(0,1fr))}
+.recommendation{display:flex;justify-content:flex-end;margin:-5px 0 12px}
+#day-gauge{display:block;width:100%;height:4px;border:0;border-radius:3px;margin-top:4px;background:#48574b;accent-color:var(--gold)}
+#day-gauge::-webkit-progress-bar{background:#48574b;border-radius:3px}
+#day-gauge::-webkit-progress-value{background:var(--gold);border-radius:3px}
+#day-gauge::-moz-progress-bar{background:var(--gold);border-radius:3px}
+.mission-board{position:absolute;top:88px;left:var(--window-gap);width:clamp(188px,21vw,270px);border:1px solid #697866;border-radius:8px;background:#19231ef5;box-shadow:0 10px 24px #101b166e;z-index:1;overflow:hidden}
+.mission-board>header{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #495a4b;color:var(--gold);background:#27332a}
+.mission-board>header button{margin-left:auto;min-width:27px}
+.mission-board-body{max-height:min(38vh,350px);overflow:auto;padding:7px 9px}
+.mission-goals,.material-list{list-style:none;margin:0;padding:0}
+.mission-goals li{display:flex;align-items:center;gap:7px;padding:3px 1px;color:#aebdb0;font-size:11px}
+.mission-goals .goal-done{color:#8eb39b}
+.mission-goals .goal-current{color:#ffcf9e;font-weight:650}
+.mission-material{padding:5px 0 7px;margin-bottom:6px;border-bottom:1px solid #435649;font-size:12px}
+.mission-material>strong,.material-alert>strong{color:#ffb492}
+.mission-material p{font-size:11px;margin:2px 0}
+.material-list li,.material-link{display:flex;width:100%;justify-content:space-between;align-items:center;gap:6px;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
+.material-list li{padding:2px 0}
+.material-link{padding:3px 5px;background:#28352c;border-radius:4px}
+.material-link:hover{background:#39483b}
+.material-alert{border:1px solid #975b42;background:#392822;border-radius:6px;padding:9px;margin:7px 0 13px}
+.monthly-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0 12px}
+.monthly-form input{max-width:9ch;padding:6px 8px;border:1px solid #556552;background:#28332a;color:var(--text);border-radius:5px;font:inherit}
+.manual-actions{margin-top:10px;color:#b3c5b7;font-size:12px}
+.manual-actions summary{cursor:pointer}
+.finance-graphs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.finance-graph{margin:0;padding:9px 10px;background:#202d25;border:1px solid #48584b;border-radius:6px;color:#9ccba1;min-width:0}
+.finance-graph.revenue{color:var(--gold)}
+.finance-graph.cash-chart{color:#9abdd2}
+.finance-graph figcaption{font-size:11px;color:#bbccbf}
+.finance-graph strong{display:block;margin:3px 0;font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.finance-graph svg{width:100%;height:auto;display:block;margin-top:2px;overflow:visible}
+.finance-graph line{stroke:#657969;opacity:.45;vector-effect:non-scaling-stroke}
+.finance-graph polyline{stroke:currentColor;vector-effect:non-scaling-stroke;stroke-width:1.6;fill:none}
+.finance-graph circle{fill:currentColor}
+.chart-dates{display:flex;justify-content:space-between;color:#a2b4a5;font-size:9px}
+.next-action{outline:2px solid var(--gold);outline-offset:2px;animation:next-action-pulse 1.7s ease-in-out infinite}
+@keyframes next-action-pulse{0%,100%{box-shadow:0 0 0 1px #f1a25770}50%{box-shadow:0 0 0 4px #f1a25738,0 0 15px #f1a2579c}}
+@media(prefers-reduced-motion:reduce){.next-action{animation:none}}
+@media(max-width:1150px) and (min-width:801px){.world-window:not(.world-window--site):not(.world-window--system){width:min(700px,calc(100% - 345px))}}
+@media(max-width:800px){.mission-board{top:69px}.mission-board-body{max-height:min(24vh,165px)}.world-window{z-index:2}.finance-graphs{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}.world-date{min-width:43px}}
+@media(max-width:650px){.found-finance{grid-template-columns:1fr 1fr}.found-finance label:first-child{grid-column:1/-1}.mission-board{width:min(46vw,210px)}}
+@media(max-width:480px){.mission-board{top:56px}.mission-board>header{padding:4px 7px}}
+@media(max-width:800px) and (min-height:501px){
+  .world.has-window .mission-board{width:calc(100% - 22px)}
+  .world.has-window .mission-board>header{padding:3px 8px}
+  .world.has-window .mission-board-body{max-height:52px}
+  .world.has-window .world-window,
+  .world.with-guide.has-window .world-window:not(.world-window--site):not(.world-window--system){top:158px}
+}

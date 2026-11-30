@@ -44,7 +44,7 @@ function clearRetail(s,k) {
   for(const o of offers) {
     const {f,id}=o, net=Math.round(o.ask*(1-channelFor(f).fee));
     f.stock[id]-=o.sold; f.volume+=o.sold; f.sold[id]+=o.sold;
-    cash(s,f,net*o.sold,T.sold+' · '+DB.goods[id].short);
+    creditSale(s,f,net*o.sold,T.sold+' · '+DB.goods[id].short);
     f.profit+=(net-f.basis[id])*o.sold;
     if(f.id==='player' && o.sold) f.milestones[3]=true;
   }

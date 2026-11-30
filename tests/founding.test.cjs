@@ -14,19 +14,26 @@ test('industry founding, custom design, research and first wholesale settlement 
   }
 
   vm.runInContext(`
-    const settings = {...foundingDefaults(), name:'나무와 사람들', sector:'apparel', funding:'lean', climate:'slump'};
+    const settings = {...foundingDefaults(), name:'나무와 사람들', sector:'apparel', region:'incheon', funding:'lean', climate:'slump'};
     const form=foundingScreen(settings,false);
     assert.ok(form.includes('value="apparel" checked'));
     assert.equal((form.match(/name="sector"/g)||[]).length,6);
     assert.ok(!form.includes('value="furniture"'));
+    assert.ok(form.includes('value="incheon" selected'));
+    assert.ok(Object.values(Catalog.regions).every(region=>form.includes(region.name)));
     for(const id of Catalog.startup.selectable){
       const industry=Catalog.sectors[id];
       assert.ok(industry.channels.length>1);
-      assert.ok(industry.products.every(k=>industry.categories[k].length>1));
+      assert.equal(industry.products.length,9);
+      assert.ok(industry.products.every(k=>industry.categories[k].length===5));
     }
     const S = newGame(4312, settings), p=S.player;
     assert.equal(DB.company, settings.name);
-    const U={tab:'products',product:null,sku:null,page:null};
+    assert.equal(DB.regionProfile.name,'인천');
+    assert.ok(site('office').zone.includes('송도'));
+    const U={tab:'products',product:null,sku:null,page:null,speed:0};
+    const timer=null, clockProgress=()=>.5, document={fullscreenElement:null};
+    assert.ok(worldHud().includes('id="day-gauge" max="1" value="0.5"'));
     assert.deepEqual(p.catalog,[]);
     assert.deepEqual(p.unlocked,[]);
     assert.ok(marketView().includes(T.emptyCatalog));
@@ -96,19 +103,40 @@ test('industry founding, custom design, research and first wholesale settlement 
     assert.ok(projectView().includes('data-id="partnership"'));
     const sku=registerDesign(S,design);
     assert.equal(familyOf(sku),top);
+    assert.ok(!p.unlocked.includes(sku));
+    assert.ok(S.designs[sku].readyDay>S.day);
+    assert.ok(p.plans[sku].qty>0);
+    assert.throws(()=>enqueue(S,p,sku,1),{message:T.locked});
+    assert.ok(missionBoard([]).includes(T.prototype));
+    assert.ok(suggestMargin(S,design)>=DB.development.marginMin);
+    assert.ok(suggestMargin(S,design)<=DB.development.marginMax);
     U.product=sku;U.sku=sku;U.buyer=DB.ai.firms.find(f=>!f.raw).id;U.exportQty=DB.trade.lots[0];U.contractQty=DB.operations.batch[0];
     assert.ok(marketView().includes('바람 &lt;셔츠&gt;'));
     assert.ok(!marketView().includes('data-id="'+top+'"'));
     assert.ok(productionView().includes('바람 &lt;셔츠&gt;'));
     assert.ok(DB.goods[sku].work<DB.goods[top].work);
     assert.equal(askingPrice(S,p,sku),quoteDesign(S,DB.goods[sku]).price);
-    enqueue(S,p,sku,2); productionDay(S,p);
+    const deadline=S.designs[sku].readyDay;
+    S.day=deadline-1;advanceDesigns(S);assert.ok(!p.unlocked.includes(sku));
+    S.day=deadline;advanceDesigns(S);assert.ok(p.unlocked.includes(sku));
+    setMonthlyPlan(S,sku,2);
+    assert.equal(monthlyDue(S,sku),Math.ceil(2*monthInfo(S.day).date/monthInfo(S.day).days));
+    enqueue(S,p,sku,2);productionDay(S,p);
+    assert.equal(monthlyQueued(S,sku),2);
+    assert.equal(monthlyDue(S,sku),0);
     assert.equal(p.stock[sku],2);
     const buyer=DB.ai.firms.find(d=>d.product===DB.products[2]).id, deal=contractQuote(S,sku,buyer);
     const cashBefore=p.cash;
     contract(S,sku,buyer,2);
     assert.equal(p.stock[sku],0);
     assert.equal(p.cash,cashBefore+deal.unit*2);
+    assert.equal(S.revenue,deal.unit*2);
+    recordFinances(S);
+    assert.ok(financeGraphs().includes(T.revenueChart));
+    assert.ok(financeGraphs().includes('<polyline'));
+    p.materialRequest={k:sku,qty:100};
+    assert.ok(materialTasks().some(t=>t.k===sku && t.items.some(i=>i.need>i.have)));
+    assert.ok(missionBoard(materialTasks()).includes('data-act="buyMaterial"'));
     assert.ok(S.cargos.some(c=>c.owner===buyer && c.from===p.id && c.k===sku && c.qty===2));
     const restored=JSON.parse(JSON.stringify(S));
     restoreIndustry(restored);
@@ -125,5 +153,32 @@ test('industry founding, custom design, research and first wholesale settlement 
     restoreIndustry(restored);
     assert.deepEqual(restored.player.catalog,[sku,top,DB.products[1]]);
     assert.ok(restored.player.milestones.slice(0,4).every(Boolean));
+
+    const oldFamilies=new Set(Catalog.sectors.apparel.products.slice(0,3));
+    for(const k of DB.products.filter(k=>!oldFamilies.has(k))){
+      delete restored.market[k];
+      for(const f of [restored.player,...values(restored.firms)]) delete f.stock[k];
+    }
+    restoreIndustry(restored);
+    assert.ok(DB.products.every(k=>Number.isFinite(marketPrice(restored,k))));
+    assert.ok(DB.products.every(k=>restored.player.stock[k]>=0));
+
+    const studio=newGame(42,{...foundingDefaults(),sector:'studio',region:'ulsan'});
+    acquire(studio,'office');
+    const d={...defaultDesign(),name:'도시의 밤',tier:'flagship',finish:'artisan'};
+    assert.equal(designChoices().tierLabel,'프로젝트 규모');
+    assert.equal(designChoices().finishLabel,'콘텐츠 범위');
+    assert.ok(blueprint(d).bom[DB.raw[0]]>blueprint(defaultDesign()).bom[DB.raw[0]]);
+    const allocation=quote(studio,DB.raw[0],'express',1);
+    assert.equal(allocation.tariff,0);
+    assert.equal(allocation.freight,0);
+    const title=registerDesign(studio,d);
+    studio.day=studio.designs[title].readyDay;advanceDesigns(studio);
+    for(const [resource,qty] of entries(DB.goods[title].bom)) addStock(studio.player,resource,qty,qty*DB.goods[resource].base);
+    runWorkPlan(studio);
+    assert.equal(studio.player.jobs.length,1);
+    assert.equal(productionStage(studio.player.jobs[0]),workflow().stages[0]);
+    runWorkPlan(studio);
+    assert.equal(studio.player.jobs.length,1);
   `, context);
 });

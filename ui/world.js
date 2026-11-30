@@ -25,24 +25,100 @@ function menuBar() {
 function worldShell() {
   const mapLabel=esc(T.mapTitle);
   return '<main class="world"><canvas id="map-canvas" tabindex="0" aria-label="'+mapLabel+'"></canvas>'+
-    '<div class="world-shade"></div><div id="world-hud"></div><div id="window-slot"></div>'+
+    '<div class="world-shade"></div><div id="world-hud"></div><div id="mission-slot"></div><div id="window-slot"></div>'+
     '<div id="site-tooltip" class="site-tooltip" hidden></div><div id="guide-slot"></div>'+
     '<aside class="world-map-controls">'+ib('siteList','layers',T.siteMenu)+ib('zoomIn','plus',T.zoomIn)+ib('zoomOut','minus',T.zoomOut)+ib('focus','focus',T.center)+'</aside>'+
     '<footer class="world-footer"><div class="map-key"><kbd>'+T.keyHint+'</kbd> '+T.pan+' · '+T.drag+'</div><nav class="world-dock" aria-label="'+T.navigation+'"></nav></footer></main>';
 }
 function worldHud() {
-  const date=new Date(Date.parse(DB.calendar.epoch)+(S.day-1)*DB.calendar.dayMs).toISOString().slice(0,10).replaceAll('-','.');
+  const date=gameDate(S.day).toISOString().slice(0,10).replaceAll('-','.');
   const guide=currentGuide()?.target;
   return '<header class="world-hud"><div class="world-brand">'+brandIcon+'<div><strong>'+esc(S.setup.name)+'</strong><span>'+DB.region+' · '+DB.sector.name+'</span></div></div>'+
     '<div class="world-metrics"><div>'+icon('cash',18)+'<div><span>'+T.cashShort+'</span><strong>'+won(S.player.cash)+'</strong></div></div>'+
     '<div>'+icon('bars',18)+'<div><span>'+T.income+'</span><strong class="'+(S.player.profit<0?'down':'up')+'">'+won(S.player.profit)+'</strong></div></div>'+
     '<div>'+icon('production',18)+'<div><span>'+T.status+'</span><strong>'+T[S.over?'insolvent':bottleneck(S)]+'</strong></div></div></div>'+
-    '<div class="world-controls"><div class="world-clock '+(guide==='clock'?'guide-target':'')+'"><div class="world-date"><strong>'+T.dayTag+' '+String(S.day).padStart(3,'0')+'</strong><span>'+date+'</span></div>'+
+    '<div class="world-controls"><div class="world-clock '+(guide==='clock'?'guide-target':'')+'"><div class="world-date"><strong>'+T.dayTag+' '+String(S.day).padStart(3,'0')+'</strong><span>'+date+'</span><progress id="day-gauge" max="1" value="'+clockProgress()+'" aria-label="'+T.dayProgress+'"></progress></div>'+
     ib('clock',timer?'pause':'play',(timer?T.pause:T.play)+' · '+T.spaceHint,'aria-keyshortcuts="Space"')+btn('speed',DB.calendar.speedLabels[U.speed],'speed','title="'+T.speed+'" aria-label="'+T.speed+'"')+ib('next','forward',T.next)+'</div>'+
     '<div class="world-tools">'+ib('guideStart','help',T.tutorial)+ib('fullscreen','screen',document.fullscreenElement?T.exitFullscreen:T.fullscreen)+
     btn('nav',icon('settings',16),'icon-btn '+(guide==='system'?'guide-target':''),'data-id="system" aria-label="'+T.gameSettings+'" title="'+T.gameSettings+'"')+'</div></div></header>'+
     (!timer?'<div class="world-paused">'+icon('pause',14)+T.paused+'</div>':'')+
     (S.over?'<div class="failure world-failure">'+T.failedHelp+' '+btn('reset',T.reset,'subtle')+'</div>':'');
+}
+let dayGauge=null;
+function paintClock(now) {
+  if(!dayGauge) return;
+  const fraction=clockProgress(now);
+  dayGauge.value=fraction;
+  const cfg=DB.calendar, minute=Math.min(cfg.hours*cfg.minutes-1,Math.floor(fraction*cfg.hours*cfg.minutes));
+  const time=String(Math.floor(minute/cfg.minutes)).padStart(2,'0')+':'+String(minute%cfg.minutes).padStart(2,'0');
+  dayGauge.title=T.dayProgress+' · '+time;
+}
+function materialTasks() {
+  const p=S.player;
+  return p.catalog.flatMap(k=>{
+    if(p.releases?.[k]) return [];
+    const manual=p.materialRequest?.k===k?p.materialRequest.qty:0;
+    const qty=Math.max(manual,nextMonthlyBatch(S,k,true));
+    if(!missingFor(S,k,qty)) return [];
+    return [{k,items:materialNeeds(S,k,qty)}];
+  });
+}
+function missionBoard(tasks) {
+  const p=S.player, first=p.milestones.findIndex(done=>!done);
+  const goals=T.missionSteps.map((name,i)=>({name,done:p.milestones[i],current:i===first}));
+  goals.splice(1,0,{name:T.missionDesign,done:p.catalog.length>0,current:!p.catalog.length && first>0});
+  const list=goals.map(g=>'<li class="'+(g.done?'goal-done':g.current?'goal-current':'')+'">'+icon(g.done?'check':'goal',12)+g.name+'</li>').join('');
+  const waiting=p.catalog.filter(k=>!p.unlocked.includes(k)).map(k=>'<li><span>'+esc(DB.goods[k].name)+'</span><strong>'+Math.max(0,S.designs[k].readyDay-S.day)+' '+T.dayUnit+'</strong></li>').join('');
+  const groups=tasks.map(({k,items})=>'<div class="mission-material"><strong>'+T.missionIssue+'</strong>'+
+    '<p>'+esc(DB.goods[k].name)+'</p>'+materialList(items,true)+'</div>').join('');
+  return '<aside class="mission-board" aria-label="'+T.missionBoard+'"><header>'+icon('goal',17)+'<strong>'+T.missionBoard+'</strong>'+
+    btn('missionGo',icon('arrow',15),'icon-btn','aria-label="'+T.nextAction+'" title="'+T.nextAction+'"')+'</header>'+
+    '<div class="mission-board-body">'+(waiting?'<section class="mission-material"><strong>'+T.prototype+'</strong><ul class="material-list">'+waiting+'</ul></section>':'')+
+    groups+'<section aria-label="'+T.missionGoals+'"><ul class="mission-goals">'+list+'</ul></section></div></aside>';
+}
+function nextObjective(tasks) {
+  const p=S.player;
+  if(S.over) return null;
+  if(!p.milestones[0]) return {page:'site',act:'acquire',id:'office'};
+  if(!p.catalog.length) return {page:'design',next:'register'};
+  if(DB.sector.mode==='assembly' && !p.milestones[4]) return {page:'site',act:'acquire',id:'works'};
+  const task=tasks.flatMap(task=>task.items).find(item=>item.have+pendingInput(S,p,item.id)<item.need);
+  if(task) return {page:'market',act:'order',raw:task.id};
+  if(tasks.length||p.catalog.some(k=>!p.unlocked.includes(k))||p.jobs.length) return {act:'next'};
+  if(!p.milestones[2]){
+    if(!p.catalog.some(k=>p.plans[k]?.qty)) return {page:'production',next:'monthly'};
+    return {act:'next'};
+  }
+  if(!p.milestones[3]) return {page:'market',sales:true};
+  if(!p.milestones[4]) return {page:'site',act:'acquire',id:'works'};
+  return p.milestones[5]?null:{page:'finance'};
+}
+function openObjective() {
+  const next=nextObjective(materialTasks());
+  if(!next) return;
+  if(next.act==='next'){tick();return;}
+  if(next.page==='site'){U.site=next.id;Harbor.focus(next.id);}
+  if(next.raw){U.raw=next.raw;U.tab='raw';}
+  if(next.sales){
+    U.product=S.player.catalog.find(k=>S.player.unlocked.includes(k))||U.product;
+    U.tab='products';
+  }
+  nav(next.page);
+}
+function markObjective(objective) {
+  const old=root.querySelector('.next-action');
+  old?.classList.remove('next-action');
+  if(!objective || objective.act==='next' && timer!==null) return;
+  const {page,act,id,next,raw,sales}=objective;
+  let button;
+  if(act==='next') button=root.querySelector('[data-act="next"]');
+  else if(U.page===page && (!raw || U.raw===raw && U.tab==='raw')){
+    if(next) button=root.querySelector('[data-next="'+next+'"]');
+    if(act) button=root.querySelector('[data-act="'+act+'"]'+(id?'[data-id="'+id+'"]':''));
+  }
+  if(!button && (raw||sales||page==='site')) button=root.querySelector('[data-act="missionGo"]');
+  if(!button) button=root.querySelector('.world-dock [data-id="'+page+'"]');
+  button?.classList.add('next-action');
 }
 function guideCard() {
   const step=currentGuide();
@@ -118,9 +194,9 @@ function renderWorld() {
   if(!map) {
     root.innerHTML=worldShell();
     map=document.getElementById('map-canvas');
-    Harbor.mount(map,()=>({s:S,id:U.page==='site'?U.site:null,hint:guideSite()}),id=>{
+    Harbor.mount(map,()=>({s:S,id:U.page==='site'?U.site:null,hint:guideSite(),running:timer!==null}),id=>{
       U.site=id;nav('site');showSiteTooltip(null);render();
-    },showSiteTooltip);
+    },showSiteTooltip,paintClock);
   }
   const dock=root.querySelector('.world-dock'), offset=dock.scrollLeft;
   dock.innerHTML=menuBar();dock.scrollLeft=offset;
@@ -130,12 +206,16 @@ function renderWorld() {
     U.guideMoved=false;
   }
   document.getElementById('world-hud').innerHTML=worldHud();
+  dayGauge=document.getElementById('day-gauge');
+  const tasks=materialTasks(),objective=nextObjective(tasks);
+  document.getElementById('mission-slot').innerHTML=missionBoard(tasks);
   document.getElementById('guide-slot').innerHTML=guideCard();
   const world=root.querySelector('.world'),guide=root.querySelector('.guide-box');
   world.classList.toggle('with-guide',!!guide);
   world.classList.toggle('is-paused',!timer);
+  world.classList.toggle('has-window',!!U.page);
   if(guide) world.style.setProperty('--guide-height',guide.offsetHeight+'px');
-  if(windowDrag) return;
+  if(windowDrag){markObjective(objective);return;}
   const slot=document.getElementById('window-slot'), prior=slot.querySelector('.world-window');
   const sameWindow=prior?.dataset.page===U.page;
   const scroll=sameWindow?prior.querySelector('.window-body').scrollTop:0;
@@ -153,12 +233,14 @@ function renderWorld() {
     const a=site(U.site);
     Harbor.preview(preview,S.player.built && a.id==='plot'?{...a,type:'factory'}:a);
   }
+  markObjective(objective);
   if(U.focusWindow) {
     slot.firstElementChild?.focus({preventScroll:true});
     U.focusWindow=false;
   }
 }
 function guideSite() {
+  if(!S.player.milestones[0]) return 'office';
   const step=currentGuide()?.target;
   if(step==='site') return 'office';
   if(step==='production' && DB.sector.mode==='assembly' && !S.player.milestones[4]) return 'works';
