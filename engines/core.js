@@ -72,6 +72,19 @@ function creditSale(s,f,amount,label) {
   cash(s,f,amount,label);
   if(f.id==='player') s.revenue=(s.revenue||0)+amount;
 }
+function settleProductSale(s,f,k,qty,unit,channel,label,basis=f.basis[k]) {
+  if(!qty) return;
+  const proceeds=qty*unit;
+  const margin=qty*(unit-basis);
+  creditSale(s,f,proceeds,label);
+  f.profit+=margin;
+  if(f.id!=='player') return;
+  f.milestones[3]=true;
+  const sales=f.sales??={};
+  const product=sales[k]??={qty:0,proceeds:0};
+  product.qty+=qty;product.proceeds+=proceeds;
+  product.last={day:s.day,qty,unit,proceeds,margin,channel};
+}
 function recordFinances(s) {
   const history=s.financeHistory??=[];
   const point={day:s.day,revenue:s.revenue||0,profit:s.player.profit,cash:s.player.cash};

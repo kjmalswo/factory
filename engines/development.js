@@ -89,12 +89,13 @@ function registerDesign(s,draft) {
   const g=blueprint(d), fee=developmentCost(rules.designFee), id=T.skuPrefix+(Object.keys(s.designs||{}).length+1);
   afford(p,fee);
   cash(s,p,-fee,T.newDesign);p.profit-=fee;
-  d.readyDay=s.day+prototypeDays(g,d);
+  d.startedDay=s.day;d.readyDay=s.day+prototypeDays(g,d);
   (s.designs??={})[id]=d;DB.goods[id]=g;
   for(const f of [p,...values(s.firms)]) {
     for(const key of ['stock','basis','sold','loyalty','exportUsed']) f[key][id]=0;
   }
   p.catalog.push(id);
+  (p.listings??={})[id]=!DB.trade.requireRetailListing;
   p.plans[id]={qty:defaultMonthlyQty(),month:null,queued:0};p.quotes[id]=1;p.retailShare[id]=DB.operations.retailShares[0];
   news(s,'typeOps',T.prototypeQueued,d.name);
   return id;

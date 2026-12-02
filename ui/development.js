@@ -1,9 +1,4 @@
 'use strict';
-function channelForm(p) {
-  const c=channelFor(p);
-  return select('channel',T.retailChannel,options(DB.channels.map((_,i)=>i),p.channel??0,i=>DB.channels[i].name))+
-    row(T.channelFee,(c.fee*DB.development.percent).toFixed(1)+'%')+row(T.channelLimit,pcs(channelCapacity(p)))+row(T.channelReach,c.reach+'×')+'<p>'+T.retailInfo+'</p>';
-}
 function designChoices() {
   const config=workflow(), rules=DB.development;
   return {tierLabel:config?.tierLabel||T.tier,finishLabel:config?.finishLabel||T.finish,
@@ -14,14 +9,19 @@ function designSummary(d) {
   return row(T.family,DB.goods[d.family].name)+row(T.subtype,variants(d.family)[d.subtype])+row(spec.tierLabel,spec.tierName(d.tier))+row(spec.finishLabel,spec.finishName(d.finish))+row(T.appliedTech,technologies.join(' · '));
 }
 function designNumbers(d) {
-  const g=blueprint(d),q=quoteDesign(S,g),r=DB.development;
+  const g=blueprint(d), q=quoteDesign(S,g), r=DB.development;
+  const fee=developmentCost(r.designFee), length=prototypeDays(g,d), channel=channelFor(S.player);
   const valid=Number.isFinite(d.margin)&&d.margin>=r.marginMin&&d.margin<=r.marginMax;
-  return entries(g.bom).map(([k,n])=>row(DB.goods[k].name,pcs(n))).join('')+
-    row(T.prototypeDays,prototypeDays(g,d)+' '+T.dayUnit)+row(T.workRequired,g.work)+row(T.conversion,won(g.conversion))+
+  const resources=entries(g.bom).map(([k,n])=>row(esc(DB.goods[k].name),pcs(n))).join('');
+  return '<div class="work-metrics">'+workMetric(T.workBudgetNow,won(fee))+
+    workMetric(T.workDevelopmentFinish,workDate(S.day+length))+'</div>'+
+    row(T.prototypeDays,length+' '+T.dayUnit)+
+    '<h3 class="work-subtitle">'+T.materials+'</h3>'+resources+
+    row(T.conversion,won(g.conversion))+row(T.workBuildEstimate,won(q.unit))+
     (DB.sector.licenseRun?row(T.digitalReference,pcs(DB.sector.licenseRun)):'')+
-    row(T.previewCost,won(q.unit))+row(T.costRatio,valid?(r.percent-d.margin)+'%':'—')+
-    row(T.targetMargin,valid?d.margin+'%':'—')+row(T.designPrice,valid?won(q.price):'—')+
-    row(T.designFee,won(developmentCost(r.designFee)))+'<p>'+T.priceNote+'</p>';
+    row(T.designPrice,valid?won(q.price):'—')+
+    row(T.workDomesticEstimate,valid?won(Math.round(q.price*(1-channel.fee))):'—')+
+    '<p>'+T.workMoneyHelp+'</p>';
 }
 function designView() {
   const d=U.design??=defaultDesign(), r=DB.development,spec=designChoices();
@@ -30,18 +30,28 @@ function designView() {
     return '<label class="tech-choice" title="'+n.desc+'"><input type="checkbox" data-tech="'+id+'" '+
       (selected?'checked':full?'disabled':'')+'>'+nodeName(n)+'</label>';
   }).join('');
-  const techLimit=T.techLimit.replace('{count}',r.techSlots);
   const pricing=U.priceBasis==='costRatio'?'costRatio':'targetMargin';
   const min=pricing==='costRatio'?r.percent-r.marginMax:r.marginMin, max=pricing==='costRatio'?r.percent-r.marginMin:r.marginMax;
   const number=Number.isFinite(d.margin)?(pricing==='costRatio'?r.percent-d.margin:d.margin):'';
-  const fields='<form id="design-form"><label class="field">'+T.designName+'<input name="designName" required maxlength="'+r.nameLimit+'" value="'+esc(d.name)+'"></label>'+
-    select('family',T.family,options(DB.products,d.family,k=>DB.goods[k].name))+select('subtype',T.subtype,options(variants(d.family).map((_,i)=>i),d.subtype,i=>variants(d.family)[i]))+
-    select('tier',spec.tierLabel,options(Object.keys(r.tiers),d.tier,spec.tierName))+select('finish',spec.finishLabel,options(Object.keys(r.finishes),d.finish,spec.finishName))+
-    select('priceBasis',T.pricingBasis,options(['targetMargin','costRatio'],pricing,k=>T[k]))+'<label class="field">'+T.pricingValue+'<input type="number" required name="designRatio" min="'+min+'" max="'+max+'" value="'+number+'"></label>'+
-    '<div class="recommendation">'+btn('recommendMargin',T.forecast,'text-link flash-candidate','title="'+T.forecastBasis+'"')+'</div>'+
-    '<fieldset class="tech-set"><legend>'+T.appliedTech+'</legend>'+tag(techNames()[0],'green')+(techs||'<p>'+T.noUnlockedTech+'</p>')+'</fieldset><p>'+techLimit+' '+T.techHint+'</p><button class="wide primary" type="submit" data-next="register">'+T.prototypeQueued+icon('arrow',16)+'</button></form>';
-  const list=entries(S.designs||{}).map(([id,d])=>btn('designedSku',itemLogo(id)+'<span>'+esc(d.name)+'</span>'+tag(S.player.unlocked.includes(id)?variants(d.family)[d.subtype]:T.prototypeWaiting),'good','data-id="'+id+'"')).join('');
-  return '<div class="two-col">'+panel(T.design,'<p>'+T.designHelp+'</p>'+fields)+panel(T.designPrice,'<div id="design-numbers">'+designNumbers(d)+'</div>')+'</div>'+panel(T.designReady,list?'<div class="goods-list">'+list+'</div>':empty(T.emptyDesign));
+  const choice=select('family',T.family,options(DB.products,d.family,k=>DB.goods[k].name))+
+    select('subtype',T.subtype,options(variants(d.family).map((_,i)=>i),d.subtype,i=>variants(d.family)[i]));
+  const fields='<form id="design-form"><label class="field">'+T.designName+
+    '<input name="designName" required maxlength="'+r.nameLimit+'" value="'+esc(d.name)+'"></label>'+
+    choice+select('tier',spec.tierLabel,options(Object.keys(r.tiers),d.tier,spec.tierName))+
+    select('finish',spec.finishLabel,options(Object.keys(r.finishes),d.finish,spec.finishName))+
+    '<details class="work-details" data-keep-open="design-advanced"><summary>'+T.workDesignAdvanced+'</summary>'+
+    select('priceBasis',T.pricingBasis,options(['targetMargin','costRatio'],pricing,k=>T[k]))+
+    '<label class="field">'+T[pricing]+'<input type="number" required name="designRatio" min="'+min+'" max="'+max+'"' +
+    ' value="'+number+'"></label><div class="recommendation">'+btn('recommendMargin',T.forecast,'text-link')+'</div>'+
+    '<fieldset class="tech-set"><legend>'+T.appliedTech+'</legend>'+tag(techNames()[0],'green')+
+    (techs||'<p>'+T.noUnlockedTech+'</p>')+'</fieldset></details></form>';
+  const estimate='<div id="design-numbers">'+designNumbers(d)+'</div>';
+  const proceed=officeReady()?'<button class="primary" type="submit" form="design-form" data-work-primary'+
+    disabledWhen(S.over||developmentCost(r.designFee)>S.player.cash)+'>'+T.workDevelopmentStart+icon('arrow',15)+'</button>':
+    workLease('office');
+  return '<div class="two-col">'+panel(T.workDesignSection,fields)+panel(T.workDesignReview,estimate)+'</div>'+
+    '<div class="work-total work-footer"><div><p>'+(officeReady()?T.workPrototypeHelp:T.workOfficeDesign)+'</p>'+
+    (officeReady()&&developmentCost(r.designFee)>S.player.cash?workNotice(T.shortCash,'warning'):'')+'</div>'+proceed+'</div>';
 }
 function treeStatus(id,node,p) {
   if(p.completed?.includes(id)) return ['done',T.doneProject];

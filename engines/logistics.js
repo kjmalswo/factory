@@ -8,9 +8,8 @@ function logisticsDay(s) {
     if(c.due>s.day) continue;
     const f = c.owner==='player' ? s.player : s.firms[c.owner];
     if(c.route==='export') {
-      creditSale(s,f,c.qty*c.receivable,T.shipped+' · '+DB.goods[c.k].short);
-      f.profit+=c.qty*(c.receivable-c.cost); f.volume+=c.qty; f.sold[c.k]+=c.qty;
-      if(f.id==='player') f.milestones[3]=true;
+      settleProductSale(s,f,c.k,c.qty,c.receivable,'export',T.shipped+' · '+DB.goods[c.k].short,c.cost);
+      f.volume+=c.qty;f.sold[c.k]+=c.qty;
       c.qty=0; continue;
     }
     const cap = facility(s,f);

@@ -2,7 +2,7 @@
 const supplierOf = k => DB.ai.firms.find(d=>d.raw === k);
 function quote(s, k, route, qty, buyer='player') {
   const t = DB.trade, r = t.routes[route], foreign = route !== 'road';
-  if (!DB.raw.includes(k) || !r || !Number.isInteger(qty) || qty < 1) fail('invalid');
+  if (!DB.raw.includes(k) || !r || !Number.isSafeInteger(qty) || qty < 1) fail('invalid');
   const supplier = supplierOf(k), seller = s.firms[supplier.id];
   const service=workflow()?.resourceRates;
   const unit = Math.round(service ? marketPrice(s,k)*service[route] :
@@ -33,7 +33,50 @@ function purchase(s,f,k,route,qty) {
   }
   s.cargos.push({owner:f.id, k, qty, cost:q.landed, from:q.seller, due:s.day+q.days, route});
   if(f.id === 'player') f.milestones[1] = true;
+  return q;
 }
+function procurementPlan(s,k,qty,priority) {
+  const p=s.player;
+  if(!p.catalog.includes(k)) fail('invalid');
+  if(!Number.isSafeInteger(qty)||qty<1||qty>batchLimit(k)) fail('workInvalidQty');
+  if(!DB.planning.routes.includes(priority)) fail('invalid');
+
+  const rows=materialNeeds(s,k,qty).map(item=>{
+    const incoming=pendingInput(s,p,item.id);
+    let remaining=Math.max(0,item.need-item.have-incoming);
+    const routes=Object.keys(DB.trade.routes).map(route=>quote(s,item.id,route,1));
+    const compare=priority==='cost' ?
+      (a,b)=>a.landed-b.landed||a.days-b.days :
+      (a,b)=>a.days-b.days||a.landed-b.landed;
+    routes.sort(compare);
+    const sources=new Set(), orders=[];
+    for(const route of routes){
+      if(sources.has(route.seller)||!route.stock||!remaining) continue;
+      const amount=Math.min(remaining,route.stock);
+      orders.push({...route,qty:amount,total:route.landed*amount});
+      remaining-=amount;
+      sources.add(route.seller);
+    }
+    return {...item,incoming,orders,remaining};
+  });
+  const orders=rows.flatMap(row=>row.orders);
+  const total=sum(orders.map(order=>order.total));
+  const pendingSpace=sum(s.cargos.filter(c=>c.owner===p.id && DB.raw.includes(c.k)).map(c=>c.qty*unitSpace(c.k)));
+  const incomingSpace=sum(orders.map(order=>order.qty*unitSpace(order.k)))+pendingSpace;
+  return {rows,orders,total,unfilled:rows.some(row=>row.remaining>0),
+    warehouseWarning:incomingSpace>facility(s).storage-occupied(s,p)};
+}
+function placeProcurement(s,k,qty,priority) {
+  requireOffice(s);
+  if(s.over) fail('insolvent');
+  const plan=procurementPlan(s,k,qty,priority);
+  if(!plan.orders.length) fail('outOfStock');
+  // One stock pool per line, with the full budget checked before placing any orders.
+  afford(s.player,plan.total);
+  for(const order of plan.orders) purchase(s,s.player,order.k,order.route,order.qty);
+  return plan;
+}
+
 function exportQuote(s,k) {
   return Math.round(marketPrice(s,k)*DB.trade.exportPremium*s.fx/DB.trade.fx)-DB.trade.exportFee;
 }
@@ -83,8 +126,9 @@ function contract(s,k,id,qty) {
   if(qty>p.stock[k]) fail('exportEmpty');
   if(qty>q.limit) fail('noBuyer');
   const landed=q.unit+DB.trade.routes.road.freight;
-  cash(s,buyer,-landed*qty,T.contract);creditSale(s,p,q.unit*qty,T.contract+' · '+firmName(id));
-  p.stock[k]-=qty;p.profit+=(q.unit-p.basis[k])*qty;p.milestones[3]=true;
+  cash(s,buyer,-landed*qty,T.contract);
+  settleProductSale(s,p,k,qty,q.unit,'wholesale',T.contract+' · '+firmName(id));
+  p.stock[k]-=qty;
   buyer.quotes[k]??=marketPrice(s,k);
   s.cargos.push({owner:id,k,qty,cost:landed,from:'player',route:'road',due:s.day+DB.trade.contractLead});
   news(s,'typeCompany',T.contract,firmName(id)+' · '+DB.goods[k].short+' × '+qty);

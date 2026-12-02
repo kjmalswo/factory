@@ -102,72 +102,12 @@ function feed(limit) {
 function overview() {
   return '<div class="two-col"><div>'+mission()+'</div><section class="panel">'+head(T.pulse,T.marketTag,navbtn('market',T.allMarket+icon('arrow',14),'text-link'))+marketTable(DB.raw)+'</section></div><section class="panel feed">'+head(T.feed,T.feedTag,navbtn('news',T.allNews+icon('arrow',14),'text-link'))+feed(3)+'</section>'+panel(T.periodChart,financeGraphs());
 }
-function emptyCatalog() {
-  return panel(T.designFirst,empty(T.emptyCatalog)+navbtn('design',T.newDesign+icon('arrow',16),'primary wide'));
-}
-function marketView() {
-  const raw=U.tab==='raw',k=raw?U.raw:U.product, p=S.player;
-  const tabs='<div class="tabs">'+['raw','products'].map((v,i)=>btn('marketTab',[T.rawTab,T.productTab][i],v===U.tab?'active':'','data-id="'+v+'"')).join('')+'</div>';
-  if(!raw && !k) return tabs+emptyCatalog();
-  const goods=(raw?DB.raw:p.catalog).map(i=>btn('good',itemLogo(i)+'<span>'+esc(DB.goods[i].name)+'</span><strong>'+won(marketPrice(S,i))+'</strong>'+delta(i),i===k?'good active':'good','data-id="'+i+'"')).join('');
-  if(!raw && !p.unlocked.includes(k)){
-    return tabs+'<div class="two-col">'+panel(T.productTab,'<div class="goods-list">'+goods+'</div>')+
-      panel(esc(DB.goods[k].name),empty(T.prototypeMarket)+navbtn('production',T.prototype,'subtle'))+'</div>';
-  }
-  let form;
-  if(raw) {
-    const q=quote(S,k,U.route,U.qty);
-    const virtual=!!workflow()?.resourceRates;
-    form=select('route',T.route,options(Object.keys(DB.trade.routes),U.route,v=>DB.trade.routes[v].name))+select('qty',T.amount,qtyOptions(DB.trade.lots,U.qty))+
-      row(virtual?T.resourceProvider:T.source,firmName(q.seller))+row(T.stock,pcs(q.stock))+row(virtual?T.resourceRate:T.unitPrice,won(q.unit))+
-      (virtual?'':row(T.freight,won(q.freight))+row(T.tariff,won(q.tariff))+row(T.landed,won(q.landed)))+
-      row(T.daysTo,q.days+' '+T.dayUnit)+row(T.total,won(q.total))+btn('order',T.order+icon('arrow',16),'primary wide');
-  } else {
-    const can=exportLimit(S,k);
-    const ask=askingPrice(S,p,k),net=Math.round(ask*(1-channelFor(p).fee));
-    form=channelForm(p)+row(T.stock,pcs(p.stock[k]))+row(T.listPrice,won(ask))+row(T.channelNet,won(net))+row(T.saleMargin,won(net-(p.stock[k]?p.basis[k]:unitRecipe(S,k))))+select('rate',T.pricePolicy,options(DB.market.priceWeights,p.quotes[k],v=>Math.round(v*DB.development.percent)+'%'));
-    if(DB.sector.mode==='service') form+='<p>'+T.serviceHelp+'</p>';
-    else form+=select('retailShare',T.shareTitle,options(DB.operations.retailShares,p.retailShare?.[k]??1,v=>T.shareLabels[DB.operations.retailShares.indexOf(v)]))+'<p>'+T.shareHelp+'</p><hr>'+row(T.exportPrice,won(exportQuote(S,k)))+row(T.exportLimit,pcs(can))+select('exportQty',T.amount,qtyOptions(DB.trade.lots,U.exportQty))+btn('export',T.exportBtn+icon('arrow',16),'primary wide')+'<p>'+T.exportHelp+'</p>';
-  }
-  const peer=raw?null:contractQuote(S,k,U.buyer),back=raw?buybackQuote(S,k):null;
-  const wholesale=raw?panel(T.buyback,'<p>'+T.buybackHelp+'</p>'+row(T.resaleUnit,won(back.unit))+row(T.buybackLimit,pcs(back.limit))+select('resaleQty',T.amount,qtyOptions(DB.trade.lots,U.resaleQty))+btn('resell',T.buyback,'wide subtle')):panel(T.contract,'<p>'+T.contractHelp+'</p>'+select('buyer',T.buyer,options(DB.ai.firms.filter(d=>!d.raw).map(d=>d.id),U.buyer,firmName))+row(T.contractUnit,won(peer.unit))+row(T.contractLimit,pcs(peer.limit))+select('contractQty',T.amount,qtyOptions(DB.operations.batch,U.contractQty))+btn('contract',T.contractBtn,'wide subtle'));
-  return tabs+'<div class="two-col"><div>'+panel(raw?T.rawTab:T.productTab,'<p>'+ (raw?T.marketLead:T.priceHelp)+'</p><div class="goods-list">'+goods+'</div>'+row(T.holding,pcs(p.stock[k]))+row(T.unitSpace,unitSpace(k)+' '+T.warehouseUnit)+row(T.marketDemand,pcs(S.market[familyOf(k)].demand))+ (raw && workflow()?.resourceRates?'':row(T.exchangeRate,fmt(S.fx))))+((raw?!workflow()?.resourceRates:DB.sector.mode!=='service')?wholesale:'')+'</div>'+panel(esc(DB.goods[k].name),form)+'</div>';
-}
+function marketView() { return rawMarketView(); }
 function materialList(items,links=false) {
   return '<ul class="material-list">'+items.map(({id,have,need})=>{
     const label='<span>'+esc(DB.goods[id].short)+'</span><strong class="'+(have<need?'down':'up')+'">('+fmt(have)+'/'+fmt(need)+')</strong>';
-    return '<li>'+(links && have<need?btn('buyMaterial',label,'material-link','data-id="'+id+'"'):label)+'</li>';
+    return '<li>'+(links && have<need?btn('buyMaterial',label,'material-link','data-id="'+id+'" data-qty="'+Math.max(1,need-have-pendingInput(S,S.player,id))+'"'):label)+'</li>';
   }).join('')+'</ul>';
-}
-function productionView() {
-  const p=S.player,k=U.sku,g=DB.goods[k],cap=facility(S);
-  if(!g) return emptyCatalog();
-  const digital=DB.sector.mode==='digital',ready=p.unlocked.includes(k),design=S.designs?.[k];
-  const recipes=p.catalog.map(id=>btn('sku',itemLogo(id)+'<span>'+esc(DB.goods[id].name)+'</span>'+
-    tag(p.unlocked.includes(id)?T.ready:T.prototypeWaiting,p.unlocked.includes(id)?'green':'amber'),
-    id===k?'good active':'good','data-id="'+id+'"')).join('');
-  const specs=design?designSummary(design):'';
-  const due=ready?nextMonthlyBatch(S,k):0;
-  const planned=p.materialRequest?.k===k?p.materialRequest.qty:due;
-  const alert=missingFor(S,k,planned)?'<div class="material-alert" role="alert"><strong>'+T.missionIssue+'</strong>'+materialList(materialNeeds(S,k,planned),true)+'</div>':'';
-  const recipe=row(T.materials,T.materialMissing)+materialList(materialNeeds(S,k,ready?Math.max(1,planned):1))+
-    row(T.conversion,won(g.conversion))+row(T.unitCost,won(recipeCost(S,k)))+
-    (workflow()?row(T.workflowText,workflow().stages.join(' → ')):'');
-  const scheduled=p.jobs.some(job=>job.k===k);
-  const status=ready?'':row(T.prototypeDue,gameDate(design.readyDay).toISOString().slice(0,10))+
-    row(T.daysLeft,Math.max(0,design.readyDay-S.day)+' '+T.dayUnit);
-  const manual=ready && !p.releases?.[k] && (!digital||!scheduled)?'<details class="manual-actions"><summary>'+T.singleBatch+'</summary>'+
-    select('batch',T.amount,qtyOptions(DB.operations.batch,U.batch))+btn('make',T.make+icon('arrow',16),'wide subtle')+'</details>':'';
-  const max=digital?1:DB.planning.monthlyLimit;
-  const plan='<p>'+(digital?T.monthlyDigital:T.monthlyHint)+'</p>'+
-    '<form id="monthly-form" class="monthly-form"><label for="monthly-quantity">'+T.monthlyQuantity+'</label>'+
-    '<input id="monthly-quantity" name="monthlyQuantity" type="number" min="0" max="'+max+'" value="'+esc(U.monthlyDraft?.[k]??p.plans[k]?.qty??0)+'" required>'+
-    '<button type="submit" class="primary" data-next="monthly">'+T.save+'</button></form>'+
-    row(T.monthlyQueued,pcs(monthlyQueued(S,k)))+manual;
-  const jobs=p.jobs.length?p.jobs.map(j=>row(esc(DB.goods[j.k].name),productionStage(j)+' · '+pcs(j.qty)+' · '+T.progress+' '+(j.qty*DB.goods[j.k].work-j.progress).toFixed(1))).join(''):empty(T.noJobs);
-  return '<div class="two-col">'+panel(T.sku,navbtn('design',T.newDesign,'subtle')+'<div class="goods-list">'+recipes+'</div>'+
-    row(T.capacity,fmt(cap.work)+' '+T.workUnit)+row(T.status,T[bottleneck(S)])+btn('lines',T.line+' · '+won(DB.operations.lineCost),'wide subtle'))+
-    panel(esc(g.name),status+alert+recipe+specs+(p.releases?.[k]?tag(T.released,'green'):''))+'</div>'+panel(T.monthly,plan)+panel(T.queue,jobs);
 }
 function logisticsView() {
   const p=S.player,cap=facility(S),cargo=S.cargos.filter(c=>c.owner==='player'),rule=p.reorder?.[U.material]||{};

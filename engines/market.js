@@ -2,6 +2,7 @@
 function askingPrice(s,f,k) {
   const g=DB.goods[k];
   if(f.id!=='player') return Math.round(f.quotes[k]);
+  if(f.fixedPrices?.[k]!=null) return f.fixedPrices[k];
   const target=g.family ? quoteDesign(s,g).price : marketPrice(s,k);
   return Math.round(target*f.quotes[k]);
 }
@@ -18,6 +19,25 @@ function updatePrice(s,k,target) {
   m.history.push(m.price);
   if(m.history.length>rule.trendPoints) m.history.shift();
 }
+const retailActive = (f,k) => f.listings?.[k]!==false && (f.retailShare?.[k]??1)>0;
+function setRetailPrice(s,k,price) {
+  requireOffice(s);
+  if(s.over) fail('insolvent');
+  const p=s.player;
+  if(!p.catalog.includes(k)||!p.unlocked.includes(k)) fail('locked');
+  if(price!==null&&(!Number.isSafeInteger(price)||price<1)) fail('workPriceInvalid');
+  const prices=p.fixedPrices??={};
+  if(price===null) delete prices[k];
+  else prices[k]=price;
+}
+function setRetailListing(s,k,open) {
+  requireOffice(s);
+  const p=s.player;
+  if(!p.catalog.includes(k)) fail('invalid');
+  if(open && !p.unlocked.includes(k)) fail('locked');
+  (p.listings??={})[k]=open;
+  if(open && !p.retailShare?.[k]) (p.retailShare??={})[k]=DB.operations.retailShares[0];
+}
 function clearRetail(s,k) {
   const g=DB.goods[k], cfg=DB.market, demand=demandFor(s,k);
   const models=productKeys().filter(id=>familyOf(id)===k);
@@ -25,7 +45,7 @@ function clearRetail(s,k) {
   for(const f of makers(s)) {
     const channel=channelFor(f);
     for(const id of models) {
-      if(!f.stock[id]||!f.quotes[id]) continue;
+      if(!f.stock[id]||!f.quotes[id]||!retailActive(f,id)) continue;
       const ask=askingPrice(s,f,id);
       const quality=(DB.goods[id].quality??1)*(f.id==='player' ? DB.operations.qualityBase+f.lines*DB.operations.qualityStep : profile(f.id).quality);
       const weight=channel.reach*Math.exp(-cfg.priceSensitivity*(ask/g.base-1))*Math.pow(quality,cfg.qualityWeight)*(1+f.loyalty[id]);
@@ -44,9 +64,7 @@ function clearRetail(s,k) {
   for(const o of offers) {
     const {f,id}=o, net=Math.round(o.ask*(1-channelFor(f).fee));
     f.stock[id]-=o.sold; f.volume+=o.sold; f.sold[id]+=o.sold;
-    creditSale(s,f,net*o.sold,T.sold+' · '+DB.goods[id].short);
-    f.profit+=(net-f.basis[id])*o.sold;
-    if(f.id==='player' && o.sold) f.milestones[3]=true;
+    settleProductSale(s,f,id,o.sold,net,'retail',T.sold+' · '+DB.goods[id].short);
   }
   for(const f of makers(s)) for(const id of models) f.loyalty[id]+=(f.sold[id]/demand-f.loyalty[id])*cfg.loyaltyRate;
   const pressure=clamp((demand-stock)/demand,-1,1);

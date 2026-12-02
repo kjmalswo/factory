@@ -1,10 +1,14 @@
 'use strict';
 const windowViews = {
   overview, site:inspector, market:marketView, production:productionView, logistics:logisticsView,
-  finance:financeView, firms:firmsView, news:newsView, design:designView, development:projectView,
+  finance:financeView, firms:firmsView, news:newsView, development:projectView,
   system:settingsView
 };
-const menuTitle = id => T[id==='system'?'gameSettings':id];
+function menuTitle(id) {
+  if(id==='production') return T.productWorkspace;
+  if(id==='market') return studioWork()?T.workInputStudio:T.rawMarket;
+  return T[id==='system'?'gameSettings':id];
+}
 function settingsView() {
   return '<div class="world-settings">'+btn('save',icon('save')+T.save,'subtle')+
     btn('download',icon('down')+T.download,'subtle')+btn('reset',icon('reset')+T.reset,'subtle')+'</div>';
@@ -15,7 +19,7 @@ function currentGuide() {
 function menuBar() {
   const target=currentGuide()?.target;
   return T.navGroups.map(group=>'<div class="dock-group">'+group.map(id=>{
-    const guided=target===id || (target==='sales' && id==='market');
+    const guided=target===id || (['sales','market','design'].includes(target) && id==='production');
     const active=U.page===id;
     return btn('nav',icon(id,22)+'<span>'+menuTitle(id)+'</span>',
       'dock-item'+(active?' is-active':'')+(guided?' guide-target':''),
@@ -63,61 +67,49 @@ function materialTasks() {
     return [{k,items:materialNeeds(S,k,qty)}];
   });
 }
-function missionBoard(tasks) {
+function missionBoard(tasks,objective=nextObjective()) {
   const p=S.player, first=p.milestones.findIndex(done=>!done);
   const goals=T.missionSteps.map((name,i)=>({name,done:p.milestones[i],current:i===first}));
   goals.splice(1,0,{name:T.missionDesign,done:p.catalog.length>0,current:!p.catalog.length && first>0});
   const list=goals.map(g=>'<li class="'+(g.done?'goal-done':g.current?'goal-current':'')+'">'+icon(g.done?'check':'goal',12)+g.name+'</li>').join('');
-  const waiting=p.catalog.filter(k=>!p.unlocked.includes(k)).map(k=>'<li><span>'+esc(DB.goods[k].name)+'</span><strong>'+Math.max(0,S.designs[k].readyDay-S.day)+' '+T.dayUnit+'</strong></li>').join('');
+  const waiting=p.catalog.filter(k=>!p.unlocked.includes(k)).map(k=>'<li><span>'+esc(DB.goods[k].name)+'</span><strong>'+
+    Math.max(0,(S.designs?.[k]?.readyDay||S.day)-S.day)+' '+T.dayUnit+'</strong></li>').join('');
   const groups=tasks.map(({k,items})=>'<div class="mission-material"><strong>'+T.missionIssue+'</strong>'+
-    '<p>'+esc(DB.goods[k].name)+'</p>'+materialList(items,true)+'</div>').join('');
-  return '<aside class="mission-board" aria-label="'+T.missionBoard+'"><header>'+icon('goal',17)+'<strong>'+T.missionBoard+'</strong>'+
-    btn('missionGo',icon('arrow',15),'icon-btn','aria-label="'+T.nextAction+'" title="'+T.nextAction+'"')+'</header>'+
-    '<div class="mission-board-body">'+(waiting?'<section class="mission-material"><strong>'+T.prototype+'</strong><ul class="material-list">'+waiting+'</ul></section>':'')+
+    btn('workProduct',esc(DB.goods[k].name)+icon('arrow',12),'text-link','data-id="'+k+'"')+materialList(items,true)+'</div>').join('');
+  const next=objective?btn('missionGo','<span>'+T.nextAction+'</span><strong>'+objective.status+'</strong>'+icon('arrow',15),'mission-next'):'';
+  return '<aside class="mission-board" aria-label="'+T.missionBoard+'"><header>'+icon('goal',17)+'<strong>'+T.missionBoard+'</strong></header>'+
+    next+'<div class="mission-board-body">'+(waiting?'<section class="mission-material"><strong>'+T.prototype+'</strong><ul class="material-list">'+waiting+'</ul></section>':'')+
     groups+'<section aria-label="'+T.missionGoals+'"><ul class="mission-goals">'+list+'</ul></section></div></aside>';
 }
-function nextObjective(tasks) {
+function nextObjective() {
   const p=S.player;
   if(S.over) return null;
-  if(!p.milestones[0]) return {page:'site',act:'acquire',id:'office'};
-  if(!p.catalog.length) return {page:'design',next:'register'};
-  if(DB.sector.mode==='assembly' && !p.milestones[4]) return {page:'site',act:'acquire',id:'works'};
-  const task=tasks.flatMap(task=>task.items).find(item=>item.have+pendingInput(S,p,item.id)<item.need);
-  if(task) return {page:'market',act:'order',raw:task.id};
-  if(tasks.length||p.catalog.some(k=>!p.unlocked.includes(k))||p.jobs.length) return {act:'next'};
-  if(!p.milestones[2]){
-    if(!p.catalog.some(k=>p.plans[k]?.qty)) return {page:'production',next:'monthly'};
-    return {act:'next'};
-  }
-  if(!p.milestones[3]) return {page:'market',sales:true};
-  if(!p.milestones[4]) return {page:'site',act:'acquire',id:'works'};
-  return p.milestones[5]?null:{page:'finance'};
+  if(!p.milestones[0]) return {page:'site',id:'office',status:T.missionSteps[0]};
+  const k=p.catalog.includes(U.sku)?U.sku:p.catalog[0];
+  const progress=productProgress(k);
+  if(progress.status===T.workSalesRecorded && !p.milestones[4]) return {page:'site',id:'works',status:T.missionSteps[4]};
+  return {page:'production',k,...progress};
 }
 function openObjective() {
-  const next=nextObjective(materialTasks());
+  const next=nextObjective();
   if(!next) return;
-  if(next.act==='next'){tick();return;}
-  if(next.page==='site'){U.site=next.id;Harbor.focus(next.id);}
-  if(next.raw){U.raw=next.raw;U.tab='raw';}
-  if(next.sales){
-    U.product=S.player.catalog.find(k=>S.player.unlocked.includes(k))||U.product;
-    U.tab='products';
-  }
-  nav(next.page);
+  if(next.page==='site'){
+    U.site=next.id;Harbor.focus(next.id);nav('site');
+  } else showProduct(next.step,next.k);
 }
 function markObjective(objective) {
-  const old=root.querySelector('.next-action');
-  old?.classList.remove('next-action');
-  if(!objective || objective.act==='next' && timer!==null) return;
-  const {page,act,id,next,raw,sales}=objective;
+  root.querySelector('.next-action')?.classList.remove('next-action');
+  if(!objective) return;
+  const {page,id,step}=objective;
   let button;
-  if(act==='next') button=root.querySelector('[data-act="next"]');
-  else if(U.page===page && (!raw || U.raw===raw && U.tab==='raw')){
-    if(next) button=root.querySelector('[data-next="'+next+'"]');
-    if(act) button=root.querySelector('[data-act="'+act+'"]'+(id?'[data-id="'+id+'"]':''));
+  if(U.page==='site' && U.site===id)
+    button=root.querySelector('[data-act="acquire"][data-id="'+id+'"]:not(:disabled)');
+  if(page==='production' && U.page==='production'){
+    button=U.productStep===step?root.querySelector('#window-slot [data-work-primary]:not(:disabled)'):
+      root.querySelector('.work-timeline [data-id="'+step+'"]:not(:disabled)');
   }
-  if(!button && (raw||sales||page==='site')) button=root.querySelector('[data-act="missionGo"]');
-  if(!button) button=root.querySelector('.world-dock [data-id="'+page+'"]');
+  if(!button) button=root.querySelector(page==='site'?'[data-act="missionGo"]':'.world-dock [data-id="production"]');
+  if(button?.dataset.act==='next' && timer!==null) return;
   button?.classList.add('next-action');
 }
 function guideCard() {
@@ -127,7 +119,7 @@ function guideCard() {
   let nearby='';
   if(step.target==='market' && S.player.catalog.length){
     const good=DB.goods[U.sku||S.player.catalog[0]];
-    nearby='<div class="guide-note">'+T.guideMaterials+' · '+entries(good.bom).map(([k,qty])=>DB.goods[k].short+' '+fmt(qty*DB.operations.batch[0])).join(' / ')+'</div>';
+    nearby='<div class="guide-note">'+T.guideMaterials+' · '+entries(good.bom).map(([k,qty])=>DB.goods[k].short+' '+fmt(qty*plannedQuantity(U.sku||S.player.catalog[0]))).join(' / ')+'</div>';
   }
   if(step.target==='production' && DB.sector.mode==='assembly' && !S.player.milestones[4]){
     nearby='<div class="guide-note">'+T.guideFacility+' · '+site('works').name+'</div>';
@@ -207,8 +199,8 @@ function renderWorld() {
   }
   document.getElementById('world-hud').innerHTML=worldHud();
   dayGauge=document.getElementById('day-gauge');
-  const tasks=materialTasks(),objective=nextObjective(tasks);
-  document.getElementById('mission-slot').innerHTML=missionBoard(tasks);
+  const tasks=materialTasks(),objective=nextObjective();
+  document.getElementById('mission-slot').innerHTML=missionBoard(tasks,objective);
   document.getElementById('guide-slot').innerHTML=guideCard();
   const world=root.querySelector('.world'),guide=root.querySelector('.guide-box');
   world.classList.toggle('with-guide',!!guide);
@@ -217,14 +209,18 @@ function renderWorld() {
   if(guide) world.style.setProperty('--guide-height',guide.offsetHeight+'px');
   if(windowDrag){markObjective(objective);return;}
   const slot=document.getElementById('window-slot'), prior=slot.querySelector('.world-window');
-  const sameWindow=prior?.dataset.page===U.page;
-  const scroll=sameWindow?prior.querySelector('.window-body').scrollTop:0;
+  const viewKey=U.page==='production'?[U.productStep,U.sku].join('/') : U.page==='market'?U.raw:'';
+  const sameWindow=prior?.dataset.page===U.page && prior.dataset.view===viewKey;
+  const scroll=sameWindow&&!U.scrollWorkflow?prior.querySelector('.window-body').scrollTop:0;
+  U.scrollWorkflow=false;
+  const details=new Set(sameWindow?[...prior.querySelectorAll('[data-keep-open][open]')].map(item=>item.dataset.keepOpen):[]);
   const treeScroll=new Map(sameWindow?[...prior.querySelectorAll('[data-tree]')].map(tree=>[tree.dataset.tree,tree.scrollLeft]):[]);
   const renderView=windowViews[U.page];
-  slot.innerHTML=renderView?'<section role="dialog" aria-labelledby="window-title" tabindex="-1" data-page="'+U.page+'" class="world-window world-window--'+U.page+'"><header class="window-title" title="'+T.dragWindow+'"><div>'+icon(U.page==='site'?'office':U.page==='system'?'settings':U.page,19)+'<h2 id="window-title">'+menuTitle(U.page)+'</h2></div>'+ib('closeWindow','close',T.close)+'</header><div class="window-body">'+renderView()+'</div></section>':'';
+  slot.innerHTML=renderView?'<section role="dialog" aria-labelledby="window-title" tabindex="-1" data-page="'+U.page+'" data-view="'+viewKey+'" class="world-window world-window--'+U.page+'"><header class="window-title" title="'+T.dragWindow+'"><div>'+icon(U.page==='site'?'office':U.page==='system'?'settings':U.page,19)+'<h2 id="window-title">'+menuTitle(U.page)+'</h2></div>'+ib('closeWindow','close',T.close)+'</header><div class="window-body">'+renderView()+'</div></section>':'';
   const dialog=slot.querySelector('.world-window');
   if(dialog){
     bindWindowDrag(dialog);
+    for(const item of dialog.querySelectorAll('[data-keep-open]')) if(details.has(item.dataset.keepOpen)) item.open=true;
     dialog.querySelector('.window-body').scrollTop=scroll;
     for(const tree of dialog.querySelectorAll('[data-tree]')) tree.scrollLeft=treeScroll.get(tree.dataset.tree)||0;
   }
@@ -248,12 +244,11 @@ function guideSite() {
 }
 function openGuideTarget() {
   const step=currentGuide()?.target;
-  if(step==='sales') {U.tab='products';nav('market');return;}
-  if(step==='market') U.tab='raw';
-  if(step==='site') {U.site='office';Harbor.focus(U.site);}
-  if(step==='production' && guideSite()==='works') {
-    U.site='works';Harbor.focus(U.site);nav('site');return;
-  }
+  if(step==='design'){showProduct('design');return;}
+  if(step==='market' && S.player.catalog.length){showProduct('inputs');return;}
+  if(step==='sales'){showProduct('sales');return;}
+  if(step==='production'){showProduct('build');return;}
+  if(step==='site'){U.site='office';Harbor.focus(U.site);}
   if(windowViews[step]) nav(step);
 }
 function newsView(){
