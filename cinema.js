@@ -50,7 +50,7 @@ function updateCinema(key,index,trigger){
   if(key==='cameraPath' && s[key]===1) s.noZoom=0
   if(['optics','cineLight'].includes(key)){
     const other=key==='optics'?'cineLight':'optics'
-    cut.ref=s[key]?key:s[other]?other:'shot'
+    cut.ref=s[key]?key:s[other]?other:db.startRef
   }
   choices();preview();save()
   const next=document.querySelector('[data-act="'+trigger.dataset.act+'"]')

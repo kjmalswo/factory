@@ -1,6 +1,5 @@
 // 각 선택지는 화면 이름, 쉬운 설명, 한국어·영어 연출 지시, 예시 자료 순서로 구성합니다.
 window.GAME_DB = {
-  slotCount:3,
   tabs: [
     ['camera','카메라',['shot','angle','motion','cameraPath','composition','lens','optics','depth','shutter']],
     ['palette','색감 · 조명',['color','contrast','lut','light','cineLight','texture','finish']],
@@ -275,11 +274,11 @@ window.GAME_DB = {
     ['시네마틱 설정','카메라, 색감 · 조명, 연출 스타일에서 시네마틱 표시가 있는 옵션을 고르세요. 한 번 더 누르면 해제돼요. 특수 무빙, 조명 연출, LUT는 대응하는 기본 설정보다 우선하며 기본 설정을 변경하면 해제돼요. 색보정은 참고 이미지에 적용되며 LUT 파일은 내보내지 않아요.'],
     ['사운드 디자인','구체적인 소리는 장면 설명에 쓰고, 사운드 탭에서는 음색과 공간, 리듬, 강약을 조절해요. 회색 슬라이더는 프롬프트에 포함되지 않아요. 값을 눌러 개별 해제할 수 있어요. 전체 무음은 입력한 대사와 사운드를 보존하고 출력할 때만 제외해요.'],
     ['간편 설정','각 메뉴의 체크박스를 켜면 해당 지시가 프롬프트에 추가돼요. 체크를 해제하면 해당 지시가 빠져요.'],
+    ['참조 사진','자료에 PNG, JPG 또는 WebP 한 장을 등록할 수 있어요. 프롬프트에 사용한 자료의 사진만 함께 복사하거나 ZIP으로 저장합니다. 붙여넣는 앱에 따라 글이나 사진만 전달될 수 있어요.'],
     ['자료 보관함','등장인물, 공간, 소품 등을 등록한 뒤 원하는 컷에 체크하세요. 입력 중 @를 쓰고 이름으로 검색하세요. 방향키나 Tab으로 이동하고 Enter 또는 클릭으로 삽입해요. Esc로 닫을 수 있어요. 본문 속 @[이름]은 프롬프트에서 이름으로 바뀌고 세부 정보는 컷마다 한 번만 들어갑니다. 원본을 수정하면 연결된 컷이 함께 바뀌어요.'],
     ['장면 설명 작성','누가, 어디서, 무엇을 하는지 적고 대사와 소리를 더해 보세요. 빈 항목은 프롬프트에서 빠져요. 예시 채우기는 비어 있는 칸만 채워요.'],
     ['여러 컷 만들기','컷 추가는 영상과 사운드 설정만, 컷 복제는 설명까지 복사해요. 컷 이름 옆의 더보기에서 순서를 바꾸거나 삭제할 수 있어요. 프리셋에는 영상과 사운드 설정만 저장돼요.'],
-    ['프롬프트 사용','프롬프트 만들기에서 현재 컷이나 전체 컷을 골라 복사하세요. 영어 모드에서도 직접 쓴 내용과 대사는 유지돼요. 모델에 따라 영상 규격과 소리는 생성 도구에서 따로 설정해야 해요.'],
-    ['양식 저장','상단의 양식 저장에서 프로젝트 전체를 세 칸에 따로 저장하고 불러올 수 있어요. 저장된 칸은 직접 덮어쓸 때만 변경돼요. 브라우저 데이터를 지우면 함께 삭제돼요.'],
+    ['프롬프트 사용','프롬프트 만들기에서 현재 항목이나 전체 항목을 골라 복사하세요. 영어 모드에서도 직접 쓴 내용과 대사는 유지돼요. 모델에 따라 영상 규격과 소리는 생성 도구에서 따로 설정해야 해요.'],
     ['저장 위치','자료 보관함은 이 브라우저에서 새 프로젝트에도 유지돼요. 프로젝트 파일에는 보관함 전체가 포함돼요. 기기를 옮기거나 브라우저 데이터를 지우기 전에 전체 내보내기에서 프로젝트 파일을 내려받으세요. 프로젝트 이름을 누르면 파일을 열 수 있어요.']
   ]
 }
@@ -287,4 +286,106 @@ window.GAME_DB = {
 for (const key of ['flow', ...Object.keys(window.GAME_DB.sound.sliders),
   ...Object.values(window.GAME_DB.checks).flatMap(group => Object.keys(group))]) {
   window.GAME_DB.defaults[key] = 0
+}
+
+// Still images reuse the visual settings, with their own text, presets and export format.
+{
+  const video=window.GAME_DB
+  video.mode='video'
+  video.unit='컷'
+  video.settingsLabel='영상·사운드'
+  video.startRef='shot'
+  video.photoLimit=12*1024*1024
+  const groups=video.groups
+  const image={
+    mode:'image',unit:'이미지',startRef:'style',settingsLabel:'이미지',
+    recordTypes:video.recordTypes,cinema:video.cinema,
+    tabs:[
+      ['image','화풍 · 용도',['style','purpose','detail','backdrop']],
+      ['focus','구도 · 초점',['shot','angle','composition','lens','optics','depth']],
+      ['palette','색감 · 조명',['color','contrast','lut','light','cineLight','texture','finish']],
+      ['crop','이미지 규격',['ratio','size','margin']]
+    ],
+    checks:{
+      image:{noLogo:video.checks['settings-2'].noLogo, cleanEdge:['테두리 제외','프레임이나 장식 테두리를 넣지 않는다.','No decorative frame or border.']},
+      focus:{horizon:video.checks.camera.horizon,whole:['피사체 잘림 방지','주요 피사체의 전체 윤곽을 프레임 안에 담는다.','Keep the complete subject within the frame.']},
+      palette:{neutral:['중립적인 흰색','흰색 영역에 불필요한 색 번짐을 억제한다.','Keep whites neutral.']},
+      crop:{edge:['가장자리까지 채우기','여백 테두리 없이 가장자리까지 채운다.','Use full bleed to every edge.']}
+    },
+    defaults:{style:0,purpose:0,detail:0,backdrop:0,ratio:0,size:1,margin:0,shot:0,angle:0,composition:0,lens:0,optics:0,depth:0,color:0,contrast:0,lut:0,strength:2,light:0,cineLight:0,texture:0,finish:0},
+    groups:{
+      ...groups,
+      style:['이미지 화풍','피사체와 빛을 어떤 방식으로 묘사할지 골라요. 극사실은 표면의 미세한 결까지 사실적으로 표현해요.',[
+        ['극사실','실제 같은 재질과 빛','극사실 사진, 실제 광학 특성과 미세한 표면 질감, 물리적으로 자연스러운 반사와 그림자, 절제된 보정','Hyperrealistic photography, true-to-life optics, fine surface texture, physically plausible reflections and shadows, no artificial smoothing','optic-0'],
+        ['자연스러운 사진','일상의 자연광과 색','자연스러운 사진의 색과 질감','Natural photographic color and texture','shot-1'],
+        ['유화','두터운 붓 자국','팔레트 나이프와 두꺼운 붓질의 임파스토 유화','Impasto oil painting with thick palette knife strokes','art-0'],
+        ['수채화','물감이 번지는 종이','종이 위에 투명하게 번지는 수채화','Transparent watercolor washes on paper','style-3'],
+        ['펜 드로잉','가는 선과 교차 음영','가는 잉크 선과 교차 해칭으로 명암을 그린 펜화','Fine ink contours with crosshatched shading','art-1'],
+        ['플랫 벡터','간결한 도형과 면','기하학적 도형과 단순한 색면의 벡터 일러스트','Flat vector illustration with clean geometric shapes','art-2'],
+        ['픽셀 아트','선명한 사각 픽셀','제한된 팔레트로 명암을 표현한 선명한 픽셀 아트','Crisp pixel art with a limited palette','art-3'],
+        ['3D 렌더','입체적인 형태와 재질','입체적인 형태의 스타일라이즈드 3D 렌더','Stylized three-dimensional render','style-1']
+      ]],
+      purpose:['이미지 용도','최종 사용처에 따라 시선의 중심과 정보량을 정해요.',[
+        ['시네마틱 스틸','영화의 한 장면','시네마틱 스틸, 영화처럼 깊이 있는 공간과 서사를 암시하는 한 장면','Cinematic film still with layered depth and implied narrative','film'],
+        ['에디토리얼','잡지와 화보','주제가 한눈에 들어오는 잡지 화보','Editorial image with a clear focal point','book-open'],
+        ['제품 비주얼','형태와 소재 강조','제품의 실루엣과 소재가 선명하게 보이는 광고 이미지','Product advertising image emphasizing silhouette and materials','scan'],
+        ['포스터','강한 시각적 위계','시선의 흐름과 위계가 명확한 포스터 구성','Poster with a strong visual hierarchy','panels-top-left'],
+        ['콘셉트 아트','세계관과 공간 설계','세계관과 공간의 설계가 드러나는 콘셉트 아트','Concept art with coherent worldbuilding and spatial design','mountain'],
+        ['일반 이미지','용도 지정 안 함','','','image']
+      ]],
+      detail:['세부 묘사','어디까지 디테일을 표현할지 정해요.',[
+        ['자동','화풍에 맞게','','','aperture'],
+        ['간결하게','큰 형태 중심','작은 요소를 덜어내고 큰 형태를 강조한다.','Simplify minor elements and emphasize main shapes.','square'],
+        ['선택적 묘사','주제 중심','중심 피사체에 디테일을 집중한다.','Concentrate detail on the main subject.','focus'],
+        ['정밀 묘사','표면의 결까지','재질마다 다른 미세한 표면 결을 정교하게 표현한다.','Resolve fine surface detail specific to each material.','scan-eye']
+      ]],
+      backdrop:['배경 처리','장면 설명의 배경을 어떻게 표현할지 선택하세요.',[
+        ['장면 그대로','설명에 맞게','','','image'],
+        ['단색','깔끔한 배경','균일한 단색 배경','Solid color background','square'],
+        ['그라데이션','부드러운 색의 변화','부드럽게 이어지는 그라데이션 배경','Smooth gradient background','blend'],
+        ['스튜디오','경계선 없는 배경','벽과 바닥의 경계가 보이지 않는 스튜디오 배경','Seamless studio cyclorama','sun']
+      ]],
+      shot:['화면 범위','피사체를 얼마나 크게 담을지 정해요.',[
+        ['자동','주제에 맞게','','','scan'],groups.shot[2][0],groups.shot[2][1],
+        ['클로즈업','피사체를 크게','피사체를 크게 담은 클로즈업','a close-up of the main subject','shot-2'],groups.shot[2][3]
+      ]],
+      depth:[groups.depth[0],groups.depth[1],groups.depth[2].slice(0,3)],
+      ratio:['화면 비율','이미지의 가로와 세로 비율이에요. 영상의 첫 프레임으로 쓰려면 영상과 같은 비율을 선택하세요.',[
+        ['16:9','가로 화면'],['9:16','세로 화면'],['1:1','정사각형'],['4:3','일반 사진'],['4:5','세로 피드'],['21:9','울트라와이드'],['2.39:1','시네마스코프'],['1.85:1','극장 와이드'],['3:2','가로 사진'],['2:3','세로 사진'],['3:4','인물 사진'],['5:4','인쇄용 가로']
+      ]],
+      size:['출력 크기','긴 변을 기준으로 비율에 맞춘 목표 픽셀 크기예요. 실제 크기는 이미지 생성 도구에서 설정하세요.',[
+        ['1K','시안',1024],['2K','일반',2048],['4K','고해상도',4096],['8K','대형 인쇄',8192]
+      ]],
+      margin:['문구 여백','텍스트를 배치할 위치에 시각적으로 복잡한 요소가 겹치지 않게 해요.',[
+        ['자동','지정 안 함','','','frame'],
+        ['왼쪽 여백','좌측을 비우기','왼쪽에 문구용 여백을 남긴다.','Reserve clear copy space on the left.','panel-left'],
+        ['오른쪽 여백','우측을 비우기','오른쪽에 문구용 여백을 남긴다.','Reserve clear copy space on the right.','panel-right'],
+        ['상단 여백','제목 공간','상단에 제목용 여백을 남긴다.','Leave space for a headline at the top.','panels-top-left']
+      ]]
+    },
+    fields:[
+      ['subject','주제와 피사체','person-standing','무엇을 그릴까요? 외모, 표정, 자세 등','붉은 목도리를 두른 단발머리 여성의 옆모습','Subject'],
+      ['setting','배경과 공간','map-pin','장소, 시간대, 주변 요소','비가 내리는 푸른 저녁의 도심 거리','Setting'],
+      ['mood','분위기','wind','감정과 전체적인 인상','고요하고 사색적인 분위기','Mood'],
+      ['details','소재와 디테일','scan','색상, 패턴, 재질, 작은 소품','짙은 코트에 맺힌 빗방울과 멀리 흐릿한 차량 불빛','Materials and details'],
+      ['lettering','이미지 속 문구','file-text','그대로 표시할 글자만 입력하세요.','','Exact visible text'],
+      ['exclude','제외할 요소','ban','피하고 싶은 요소','과도하게 매끈한 피부, 워터마크','Avoid']
+    ],
+    presets:[
+      ['시네마틱 · 극사실 야경',{optics:2,cineLight:3,shot:3,lut:6,strength:1,texture:2,finish:1,ratio:6,depth:1}],
+      ['자연광 인물 화보',{style:1,purpose:1,shot:2,lens:3,depth:1,light:1,ratio:4}],
+      ['스튜디오 제품 사진',{purpose:2,detail:3,backdrop:3,ratio:2,light:1,whole:1}],
+      ['수채화 포스터',{purpose:3,style:3,ratio:9,margin:3,color:6}],
+      ['유화 풍경',{style:2,purpose:4,shot:1,ratio:8,detail:2}]
+    ],
+    guide:[
+      ['이미지와 영상','상단에서 모드를 바꾸세요. 이미지와 영상의 작업 내용과 프리셋은 따로 저장되고 자료 보관함은 공유합니다.'],
+      ['이미지 미리보기','마지막으로 선택한 화풍, 구도, 렌즈 또는 조명의 참고 이미지에 비율과 색보정을 적용합니다. 설명을 바탕으로 실제 이미지를 생성하지 않아요.'],
+      ['영상으로 이어가기','현재 이미지의 구도, 색감, 설명과 연결한 자료를 새 영상 컷으로 가져옵니다. 실제 생성한 이미지는 영상 도구에 첫 프레임으로 첨부하세요.'],
+      ...video.guide.filter(([title])=>['자료 보관함','프롬프트 사용','저장 위치','참조 사진'].includes(title))
+    ]
+  }
+  for(const group of Object.values(image.checks))for(const key of Object.keys(group))image.defaults[key]=0
+  groups.ratio[2].push(...image.groups.ratio[2].slice(groups.ratio[2].length))
+  video.image=image
 }

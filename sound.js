@@ -3,6 +3,7 @@ const soundKeys=['flow',...Object.keys(db.sound.sliders),...Object.keys(db.check
 const toggleKeys=Object.values(db.checks).flatMap(group=>Object.keys(group))
 
 function validSettings(s){
+  const db=videoDB
   if(!s||typeof s!=='object'||Array.isArray(s))return false
   // Older projects have no inline film settings, sound design or quick checks.
   for(const key of [...cinema.keys,'strength',...soundKeys,...toggleKeys]){
@@ -83,10 +84,11 @@ function tuneSound(el){
 function changeCheck(el){
   const s=current().settings,key=el.dataset.check
   s[key]=Number(el.checked)
+  if(s.whole&&s.shot>1){s.shot=1;current().ref='shot';preview()}
   if(s.noZoom&&s.cameraPath===1)s.cameraPath=0
   if(s.horizon&&s.composition===3){
     s.composition=0
-    if(current().ref==='composition')current().ref='shot'
+    if(current().ref==='composition')current().ref=db.startRef
     preview()
   }
   choices()

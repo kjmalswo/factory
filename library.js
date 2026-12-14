@@ -23,15 +23,15 @@ function rewriteLinks(cuts,rename){
     picker.start=offset(picker.start)
     picker.end=offset(picker.end)
   }
-  for(const cut of cuts)for(const [key] of db.fields){
-    if(cut.text[key])cut.text[key]=cut.text[key].replace(mentionPattern,(token,name)=>rename.get(name)??token)
+  for(const cut of cuts)for(const key of Object.keys(cut.text)){
+    if(typeof cut.text[key]==='string')cut.text[key]=cut.text[key].replace(mentionPattern,(token,name)=>rename.get(name)??token)
   }
 }
 function importLibrary(project,existing){
   // Preserve local entries and remap incoming conflicts without changing other cuts.
   const records=[...existing],ids=new Map(),names=new Map()
   for(const item of project.library){
-    let target=records.find(r=>r.name===item.name&&r.kind===item.kind&&r.description===item.description)
+    let target=records.find(r=>r.name===item.name&&r.kind===item.kind&&r.description===item.description&&r.photoId===item.photoId)
     if(!target){
       target={...item}
       if(records.some(r=>r.id===target.id))target.id=recordId()
@@ -86,7 +86,7 @@ function launchLibrary(field,typed=false){
 }
 function libraryPanel(){
   const title=picker?'커서에 자료 삽입':'자료 보관함'
-  openModal(title,`<p class="intro">${picker?'이름을 선택하면 입력하던 위치에 삽입됩니다.':'이 컷에 쓸 자료를 체크하세요. 본문에 삽입한 자료는 자동으로 연결됩니다.'}</p>
+  openModal(title,`<p class="intro">${picker?'이름을 선택하면 입력하던 위치에 삽입됩니다.':'현재 작업에 쓸 자료를 체크하세요. 본문에 삽입한 자료는 자동으로 연결됩니다.'}</p>
     <div class="libTools"><input type="search" id="recordSearch" aria-label="자료 검색" placeholder="이름이나 설명 검색" value="${esc(searchTerm)}">
     ${button('recordNew','plus','자료 등록','primary')}</div>
     <div class="libFilters">${['전체',...db.recordTypes.map(r=>r[0])].map((label,i)=>button('filter:'+(i-1),'',label,i-1===filterKind?'picked':'')).join('')}</div>
@@ -110,20 +110,20 @@ function renderList(){
   $('#records').innerHTML=list.map(r=>{
     const [type,,sym]=db.recordTypes[r.kind]
     const linked=mentions.has(r.id)
-    const inner=`<span class="recordText"><strong>${icon(sym,16)}${esc(r.name)} <small>${type}</small></strong>
+    const inner=`${thumb(r)}<span class="recordText"><strong>${icon(sym,16)}${esc(r.name)} <small>${type}</small></strong>
       <span>${esc(r.description)}</span></span>`
     const control=picker?button('insert:'+r.id,'',inner,'recordPick'):
       `<label class="recordPick"><input data-link="${r.id}" type="checkbox" ${cut.links.includes(r.id)?'checked':''}>${inner}</label>`
     return `<div class="recordRow">${control}${linked?'<small class="mentioned">본문 연결</small>':''}
       ${button('record:'+r.id,'pencil','','small',r.name+' 수정')}</div>`
   }).join('')||`<p class="emptyRecords">${state.library.length?'일치하는 자료가 없습니다.':'자료 등록을 눌러 첫 등장인물이나 공간을 저장하세요.'}</p>`
-  if(!picker)$('#linkedCount').textContent='현재 컷에 '+cutRecords(cut,state.library).records.length+'개 연결'
+  if(!picker)$('#linkedCount').textContent='현재 작업에 '+cutRecords(cut,state.library).records.length+'개 연결'
 }
 function linkRecord(id,checked){
   const cut=current()
   cut.links=cut.links.filter(x=>x!==id)
   if(checked)cut.links.push(id)
-  $('#linkedCount').textContent='현재 컷에 '+cutRecords(cut,state.library).records.length+'개 연결'
+  $('#linkedCount').textContent='현재 작업에 '+cutRecords(cut,state.library).records.length+'개 연결'
   refreshLinks();save()
 }
 function insertRecord(item){
@@ -141,13 +141,15 @@ function recordForm(item){
     <div class="recordKinds">${db.recordTypes.map(([name,,sym],i)=>`
       <label><input type="radio" name="kind" value="${i}" ${i===initialKind?'checked':''}>${icon(sym,16)}${name}</label>`).join('')}</div>
     <label>이름<input id="recordName" required maxlength="100" value="${esc(item?.name||'')}"></label>
-    <label>고정 정보<textarea id="recordBody" required rows="5">${esc(item?.description||'')}</textarea></label>
-    <p class="note">${item?'수정하면 연결된 모든 컷이 바뀝니다.':'이 브라우저에서 새 프로젝트를 만들 때도 보관함에 남습니다.'}</p>
-    ${!item&&!picker?'<label class="quick"><input id="attachNew" type="checkbox" checked>현재 컷에 바로 연결</label>':''}
+    <label>고정 정보<textarea id="recordBody" rows="3">${esc(item?.description||'')}</textarea></label>
+    ${photoForm()}
+    <p class="note">${item?'수정하면 두 모드의 연결된 항목이 바뀝니다.':'이 브라우저에서 새 프로젝트를 만들 때도 보관함에 남습니다.'}</p>
+    ${!item&&!picker?'<label class="quick"><input id="attachNew" type="checkbox" checked>현재 작업에 바로 연결</label>':''}
     <div class="row buttons">${item?button('remove:'+item.id,'trash-2','삭제','danger'):''}<div class="spacer"></div>
     ${button('libraryBack','','목록','outline')}<button type="submit" class="primary">${!item&&picker?'저장하고 삽입':'저장'}</button></div>
   </form>`,true)
   const form=$('#recordForm'),name=$('#recordName'),body=$('#recordBody')
+  const attachment=editPhoto(item,form)
   const setHints=()=>{
     const type=db.recordTypes[form.elements.kind.value]
     name.placeholder=type[3];body.placeholder=type[4]
@@ -160,11 +162,17 @@ function recordForm(item){
     const label=name.value.trim(),desc=body.value.trim()
     if(!label||/[\[\]]/.test(label))name.setCustomValidity('대괄호 없이 이름을 입력하세요.')
     if(state.library.some(r=>r!==item&&r.name===label))name.setCustomValidity('이미 사용 중인 이름입니다. 구분할 이름을 입력하세요.')
-    if(!desc)body.setCustomValidity('고정 정보를 입력하세요.')
+    if(!desc&&!attachment.file)body.setCustomValidity('고정 정보를 입력하거나 사진을 등록하세요.')
     if(!form.reportValidity())return
     const entry=item||{id:recordId()}
-    if(item&&label!==item.name)rewriteLinks(state.cuts,new Map([[item.name,mention(label)]]))
+    if(item&&label!==item.name)Object.values(projects).forEach(p=>rewriteLinks(p.cuts,new Map([[item.name,mention(label)]])))
     Object.assign(entry,{name:label,kind:Number(form.elements.kind.value),description:desc})
+    if(attachment.file){
+      entry.photo=attachment.file
+      entry.photoId=attachment.id
+    }else{
+      delete entry.photo;delete entry.photoId
+    }
     if(!item){
       state.library.unshift(entry)
       if($('#attachNew')?.checked)current().links.push(entry.id)
@@ -181,8 +189,10 @@ function syncLibrary(){
   libraryPanel()
 }
 function removeRecord(item){
-  for(const cut of state.cuts)cut.links=cut.links.filter(id=>id!==item.id)
-  rewriteLinks(state.cuts,new Map([[item.name,item.name]]))
+  for(const project of Object.values(projects)){
+    for(const cut of project.cuts)cut.links=cut.links.filter(id=>id!==item.id)
+    rewriteLinks(project.cuts,new Map([[item.name,item.name]]))
+  }
   state.library=state.library.filter(r=>r!==item)
   syncLibrary()
 }
@@ -223,7 +233,7 @@ function filterSuggestions(query){
   const box=list.box
   box.innerHTML=list.items.map((r,i)=>{
     const [type,,symbol]=db.recordTypes[r.kind]
-    return `<div role="option" id="match-${i}" data-option="${i}">${icon(symbol,16)}<span>${esc(r.name)}</span><small>${type}</small></div>`
+    return `<div role="option" id="match-${i}" data-option="${i}">${thumb(r)||icon(symbol,16)}<span>${esc(r.name)}</span><small>${type}</small></div>`
   }).join('')||'<div role="option" id="match-0" data-option="0">＋ 새 자료 등록</div>'
   highlightSuggestion()
   const scene=$('#scene')
