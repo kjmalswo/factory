@@ -277,3 +277,88 @@ canvas{display:block;width:100%;border-radius:10px}
  *{transition:none!important;animation:none!important}
 }
 
+
+/* Cinema workspace */
+#tabs{gap:clamp(12px,1.55vw,32px)}
+.cineTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-radius:12px;padding:4px;margin-top:22px;background:var(--panel);border:1px solid var(--line)}
+.cineTabs button{min-height:42px;color:var(--muted);font-size:.92rem}
+.cineTabs button:hover{color:white}
+.cineTabs button.on{background:#303237;color:white}
+.cineTabs b{color:var(--accent);font-size:.77rem}
+.cineHelp{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-top:15px;min-height:26px}
+.cineHelp p{font-size:.89rem;color:var(--muted)}
+#choices .cineHelp+section{margin-top:19px}
+.overridden{margin-left:7px;color:var(--accent);font-size:.79rem}
+.cineItem{position:relative;min-width:0}
+.cineItem .card{width:100%;height:100%}
+.cineItem .cardtext{flex:1}
+.cineItem .sample{flex:0 0 62px}
+.cineItem .cardtext span{overflow-wrap:anywhere}
+.shutter{height:12px;background:linear-gradient(to right,transparent,#fcf6c4);border-radius:10px}
+.strength{justify-content:space-between;font-size:.9rem;margin-top:14px;gap:6px}
+.strength .toggle{background:var(--card)}
+.strength .toggle .on{color:var(--accent)}
+.picture .finish-vignette{object-position:inherit;filter:brightness(0);mask-image:radial-gradient(ellipse at center,transparent 38%,#000e 96%)}
+.picture .finish-bloom,.picture .finish-halo,.picture .finish-mist{mix-blend-mode:screen;filter:contrast(2) brightness(.9) blur(6px);opacity:.85}
+.picture .finish-halo{filter:url(#red-bloom)}
+.picture .finish-mist{filter:blur(8px);opacity:.68}
+.noise{position:absolute;inset:0;mix-blend-mode:overlay;background-image:url(assets/noise.svg);pointer-events:none}
+.grain2{background-size:94px;opacity:.36}
+.grain3{background-size:170px;opacity:.5}
+.grain4{background-size:260px;opacity:.72}
+.audioWave{min-height:65px;padding:24px 12px 5px 54px;color:#99a3ae;display:flex;align-items:center}
+.waves{display:flex;gap:2px;align-items:center;height:32px;width:100%;overflow:hidden}
+.waves b{background:currentColor;flex:1;border-radius:3px;min-width:1px}
+.listen{position:absolute;left:12px;top:25px;background:#373a41;width:33px;height:33px;border-radius:50%;color:white}
+.listenAll{border-radius:20px;padding:7px 12px;background:#33363b;font-size:.875rem}
+.listen:hover,.listenAll:hover,.listen[aria-pressed=true],.listenAll[aria-pressed=true]{color:#111;background:var(--accent)}
+.cineItem:has(.listen[aria-pressed=true]) .waves,.card[aria-pressed=true] .waves{color:var(--accent)}
+.cineItem:has(.listen[aria-pressed=true]) .waves{mask-image:linear-gradient(to right,#000 50%,#0005 50%);mask-size:200% 100%;animation:playwave 5s linear forwards}
+@keyframes playwave{from{mask-position:100%}to{mask-position:0}}
+@media(min-width:1051px){
+  .grid.ratio{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:1250px){
+  #tabs button:not(.plain){font-size:.94rem;gap:5px}
+  #tabs .plain span{display:none}
+}
+@media(max-width:1120px){
+  #tabs{gap:13px}
+  #tabs button:not(.plain) svg{display:none}
+  .cineTabs button{gap:5px;font-size:.87rem}
+}
+@media(max-width:900px){
+  #tabs{gap:6px;justify-content:space-between}
+  #tabs button:not(.plain){font-size:.87rem}
+  #tabs .spacer{display:none}
+  .cineTabs button svg{display:none}
+  .grid.cinematic{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cineTabs{margin-top:16px}
+}
+@media(max-width:520px){
+  #tabs button:not(.plain){font-size:clamp(.75rem,3.42vw,.92rem);padding-inline:0}
+  #tabs{gap:4px}
+  #tabs .plain{min-width:22px}
+  .cineTabs button{font-size:.8rem;gap:3px}
+  .cineTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cineTabs button svg{display:block;width:16px}
+  .cineTabs button{min-height:34px;font-size:.87rem;gap:6px}
+  .cineHelp p{font-size:.83rem}
+  .strength .toggle button{padding-inline:8px}
+  .overridden{font-size:.72rem;margin-left:1px}
+}
+@media(max-width:370px){
+  #tabs{overflow:auto;scrollbar-width:none;gap:12px}
+  #tabs button{flex-shrink:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .cineItem:has(.listen[aria-pressed=true]) .waves{animation:none;mask:none}
+}
+
+.compare{font-size:.8rem;color:#cbd0d8;background:#292c30;padding:4px 8px;margin-right:3px}
+.compare.on,.compare:hover{color:var(--accent)}
+@media(min-width:761px) and (max-width:860px){
+  #preview .heading>svg{display:none}
+  .compare{font-size:.75rem;padding-inline:4px}
+  #preview .heading{gap:4px}
+}

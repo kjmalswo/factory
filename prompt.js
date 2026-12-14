@@ -15,14 +15,23 @@ function promptFor(cut, english) {
     ? 'Frame ' + instruction('shot') + ' ' + instruction('angle') + '.'
     : instruction('angle') + ' ' + instruction('shot') + '으로 촬영한다.'
   const lens = instruction('lens')
+  const optional = key => s[key] ? instruction(key) : ''
+  const grade = s.lut ? optional('lut')+' ('+db.cinema.strengths[s.strength][english?1:0]+')' : describe(['color','contrast'])
+  const finish = [grade,!s.cineLight && instruction('light'),optional('texture')].filter(Boolean).join(', ')
+  const audio = db.cinema.audio.map(optional).filter(Boolean).join(', ')
+  const path = optional('cameraPath') || instruction('motion')
+  const optics = optional('optics')
   const look = english
-    ? 'Visual treatment: ' + describe(['color','light','contrast']) + '.'
-    : describe(['color','light','contrast']) + ' 효과를 적용한다.'
+    ? 'Visual treatment: ' + finish + '.'
+    : finish + ' 효과를 적용한다.'
   return [
     ...details.slice(0,3),
-    [camera,instruction('composition'),instruction('motion'),lens && (english ? 'Use a ' + lens + '.' : lens + '를 사용한다.'),instruction('depth')].filter(Boolean).join(' '),
+    [camera,instruction('composition'),path,lens && (english ? 'Use a ' + lens + '.' : lens + '를 사용한다.'),instruction('depth'),optics && optics+'.',optional('shutter'),optional('blocking')].filter(Boolean).join(' '),
     [english ? 'Style: ' + instruction('style') + '.' : instruction('style') + ' 스타일.',look,instruction('direction'),instruction('tempo')].join(' '),
-    ...details.slice(3),
+    [optional('cineLight'),optional('finish'),optional('transition')].filter(Boolean).join(' '),
+    ...details.slice(3,5),
+    [audio && (english?'Sound design: ':'사운드 연출: ')+audio+'.',optional('mix')].filter(Boolean).join(' '),
+    details[5],
     [s.duration + (english ? ' seconds' : '초'),spec('ratio'),spec('resolution'),spec('fps')].join(' · ')
   ].filter(Boolean).join('\n')
 }

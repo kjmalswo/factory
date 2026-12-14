@@ -1,20 +1,22 @@
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 const storageKey = 'framekit-v1'
-const references = ['shot','angle','style','composition','lens','depth']
+const references = ['shot','angle','style','composition','lens','depth','optics','cineLight']
 const freshCut = (settings=db.defaults,ref='shot') => ({name:'',settings:{...settings},text:{},ref})
 const initial = () => ({name:'새 프로젝트',cuts:[freshCut()],index:0,presets:[],english:false})
 function parseProject(raw) {
   const data = JSON.parse(raw)
   function validSettings(s) {
+    if (!s || typeof s!=='object' || Array.isArray(s)) return false
+    restoredSettings(s)
     return Object.keys(db.defaults).every(k => Number.isInteger(s[k]) && (k==='duration'
       ? s[k]>0 && s[k]<=120
-      : s[k]>=0 && s[k]<db.groups[k][2].length))
+      : s[k]>=0 && s[k]<(k==='strength'?cinema.strengths:db.groups[k][2]).length))
   }
   if(typeof data.name!=='string' || !Array.isArray(data.cuts) || !data.cuts.length ||
      !Number.isInteger(data.index) || !data.cuts[data.index] ||
      !data.cuts.every(c=> typeof c.name==='string' && validSettings(c.settings) &&
-       references.includes(c.ref) && /^(shot|style|angle)-/.test(option(c.settings,c.ref)[4]) && c.text && db.fields.every(([k])=> typeof (c.text[k]??'')==='string')) ||
+       references.includes(c.ref) && /^(shot|style|angle|optic|keylight)-/.test(option(c.settings,c.ref)?.[4]) && c.text && db.fields.every(([k])=> typeof (c.text[k]??'')==='string')) ||
      !Array.isArray(data.presets) || !data.presets.every(p=> typeof p[0]==='string' && validSettings(p[1]))) throw Error()
   return data
 }
@@ -64,13 +66,15 @@ function drawTabs() {
     '<div class="spacer"></div>'+button('reset','rotate-ccw','<span>초기화</span>','plain','촬영 설정 초기화')
 }
 function colorEffect(s) {
-  const filters=['light','contrast','color'].map(k=>option(s,k)[4]).filter(v=>v!=='none').join(' ')
-  const tint=s.color===2?'#187be84a':s.color===4?'#00899533':'transparent'
-  const glow=['none','linear-gradient(145deg,#fff4d938,transparent)','radial-gradient(circle at 79% 15%,#ffe398ce,transparent 51%)','linear-gradient(94deg,#0f0c23b3,transparent 65%,#ffda9944)'][s.light]
+  const light=s.cineLight?0:s.light
+  const color=s.lut?0:s.color
+  const filters=[db.groups.light[2][light][4],...(s.lut?['url(#grade-'+s.lut+'-'+s.strength+')']:[option(s,'contrast')[4],option(s,'color')[4]])].filter(v=>v!=='none').join(' ')
+  const tint=color===2?'#187be84a':color===4?'#00899533':'transparent'
+  const glow=['none','linear-gradient(145deg,#fff4d938,transparent)','radial-gradient(circle at 79% 15%,#ffe398ce,transparent 51%)','linear-gradient(94deg,#0f0c23b3,transparent 65%,#ffda9944)'][light]
   return `--filter:${filters||'none'};--tint:${tint};--glow:${glow};`
 }
 function picture(src,settings,guide='') {
-  return `<div class="picture" style="${settings?colorEffect(settings):''}"><img alt="" src="assets/${src}.webp"><div class="guide ${guide}"></div></div>`
+  return `<div class="picture" style="${settings?colorEffect(settings):''}"><img alt="" src="assets/${src}.webp">${postLayers(settings,src)}<div class="guide ${guide}"></div></div>`
 }
 function sample(key,i,art){
   if(references.includes(key) && /^(shot|style|angle)-/.test(art)) return picture(art,null,key==='composition'?'comp'+i:'')
@@ -86,35 +90,44 @@ function sample(key,i,art){
 function group(key) {
   const s=current().settings
   const [label,,items]=db.groups[key]
+  const override=Object.keys(cinema.overrides).find(k=>s[k]&&cinema.overrides[k].includes(key))
   const heading=`<div class="row groupTitle"><h2>${label}</h2>${button('info:'+key,'info','','small',label+' 설명')}
+    ${override?'<span class="overridden">시네마틱 · '+option(s,override)[0]+' 적용 중</span>':''}
     ${key==='motion'?'<div class="spacer"></div>'+button('motion','circle-play','무빙 예시','mini'):''}</div>`
   if(key==='duration') return heading+`<div class="duration">${items.map(n=>button('seconds:'+n,'',n+'초',s.duration===n?'picked':'')).join('')}
       <label><input type="number" id="seconds" aria-label="직접 입력 (초)" value="${s.duration}" min="1" max="120">초</label></div>`
   return heading+`<div class="grid ${key}">${items.map(([name,desc,,,art],i)=>`
-    <button class="card" data-act="choose:${key}:${i}" aria-pressed="${s[key]===i}">
+    <button class="card" data-act="choose:${key}:${i}" aria-pressed="${!override&&s[key]===i}">
       ${sample(key,i,art)}
       <div class="cardtext"><strong>${name}</strong><span>${desc}</span></div>
       <div class="tick">${icon('check',14)}</div>
     </button>`).join('')}</div>`+
-    (key==='motion'&&s.motion!==0?`<p class="note">${option(s,key)[2]}</p>`:'')
+    (key==='motion'&&!override&&s.motion!==0?`<p class="note">${option(s,key)[2]}</p>`:'')
 }
 function choices(){
+  if(isCinema()){
+    $('#choices').innerHTML=cinemaChoices()
+    return
+  }
   $('#choices').innerHTML=db.tabs[tab][2].map(g=>'<section>'+group(g)+'</section>').join('')+
     (tab===3?'<p class="note">영상 생성 도구마다 지원하는 규격과 길이가 다릅니다. 생성 전 도구의 설정도 확인하세요.</p>':'')
 }
-function still(large=false) {
+function still(large=false,ungraded=false) {
   const {settings:s,ref}=current()
-  const item=option(s,ref), src=item[4]
+  const src=option(s,ref)[4]
   const [a,b]=option(s,'ratio')[0].split(':').map(Number)
   const meta=[option(s,'ratio')[0],option(s,'resolution')[0],option(s,'fps')[0]]
   return `<div class="monitor ${large?'large':''}" style="--aspect:${a/b}">
-    <div class="still">${picture(src,s,ref==='composition'?'comp'+s.composition:'')}</div>
+    <div class="still">${picture(src,ungraded?{...s,lut:0,color:0,contrast:0,texture:0,finish:0}:s,ref==='composition'?'comp'+s.composition:'')}</div>
     <div class="hud"><span>${meta.join('<b></b>')}</span><span>${icon('clock-3',14)}${s.duration}초</span></div></div>`
 }
-function preview() {
+function preview(ungraded=false) {
+  const s=current().settings
+  const compare=s.lut||s.texture||s.finish
   $('#preview').innerHTML=`<div class="row heading">${icon('scan',20)}<h2>장면 미리보기</h2>
     ${button('info:preview','info','','small','예시 이미지 안내')}<div class="spacer"></div>
-    ${button('expand','maximize-2','','small','예시 확대')}</div>${still()}`
+    ${compare?button('compare','',ungraded?'보정 후 보기':'보정 전 보기','compare '+(ungraded?'on':'')):''}
+    ${button('expand','maximize-2','','small','예시 확대')}</div>${still(false,ungraded)}`
 }
 function fields(){
   $('#fields').innerHTML=`<div class="row heading">${icon('pencil',18)}<h2>장면 설명</h2><div class="spacer"></div>
@@ -194,20 +207,36 @@ function handle(action,trigger){
   const [act,arg,idx] = action.split(':')
   const cut=current(), list=state.cuts, i=state.index, n=Number(arg)
   const name=$('#name')?.value.trim()
+  if(act!=='listen')stopPreview()
   switch(act){
+    case 'compare':preview(!trigger.classList.contains('on'));return
+    case 'clearFilm':
+      for(const k of [...cinemaKeys,'strength'])cut.settings[k]=db.defaults[k]
+      if(['optics','cineLight'].includes(cut.ref))cut.ref='shot'
+      choices();preview();save();return
+    case 'cine':cinePage=n;choices();$('#options').scrollTop=0;return
+    case 'film':return updateCinema(arg,Number(idx),trigger)
+    case 'strength':return updateCinema('strength',n,trigger)
+    case 'listen':return listen(arg,trigger)
     case 'switch':document.body.classList.toggle('editScene');return
     case 'close': return dialog.close()
     case 'guide': return openModal('사용 가이드',db.guide.map(([t,d])=>`<h3>${t}</h3><p>${d}</p>`).join(''))
     case 'info': return arg==='preview'? openModal(...db.guide[1]) : openModal(db.groups[arg][0],'<p>'+db.groups[arg][1]+'</p>')
-    case 'expand':return openModal('장면 미리보기',still(true)+'<p class="note">'+option(cut.settings,cut.ref)[0]+' 참고 이미지 · '+db.guide[1][1]+'</p>',true)
+    case 'expand':return openModal('장면 미리보기',still(true,!!$('.compare.on'))+'<p class="note">'+option(cut.settings,cut.ref)[0]+' 참고 이미지 · '+db.guide[1][1]+'</p>',true)
     case 'tab':
       tab=n;drawTabs();choices();$('#options').scrollTop=0
       return
     case 'choose':{
       const index=Number(idx)
+      const override=Object.keys(cinema.overrides).find(k=>cut.settings[k]&&cinema.overrides[k].includes(arg))
+      if(override){
+        cut.settings[override]=0
+        if(cut.ref===override)cut.ref=cut.settings.optics?'optics':'shot'
+      }
       cut.settings[arg]=index
       if(references.includes(arg)) cut.ref=/^(shot|style|angle)-/.test(option(cut.settings,arg)[4])?arg:'shot'
-      trigger.closest('section').innerHTML=group(arg)
+      if(override) choices()
+      else trigger.closest('section').innerHTML=group(arg)
       const selected=$('[data-act="'+action+'"]')
       selected.focus({preventScroll:true})
       preview();save()
@@ -215,7 +244,7 @@ function handle(action,trigger){
     }
     case 'seconds':cut.settings.duration=n;choices();preview();save();return
     case 'motion':return movement()
-    case 'move':cut.settings.motion=n;choices();save();return movement()
+    case 'move':cut.settings.cameraPath=0;cut.settings.motion=n;choices();save();return movement()
     case 'pause':return
     case 'reset':return confirmAction('촬영 설정 초기화','현재 컷의 모든 촬영 설정을 기본값으로 바꿉니다. 장면 설명은 유지돼요.','resetYes','초기화')
     case 'resetYes':cut.settings={...db.defaults};cut.ref='shot';break
@@ -267,7 +296,7 @@ function handle(action,trigger){
     case 'apply':{
       const settings=(n?state.presets:db.presets)[Number(idx)][1]
       cut.settings={...db.defaults,...settings}
-      cut.ref=cut.settings.style?'style':'shot'
+      cut.ref=cut.settings.optics?'optics':cut.settings.cineLight?'cineLight':cut.settings.style?'style':'shot'
       notify('현재 컷에 프리셋을 적용했어요.')
       break
     }
