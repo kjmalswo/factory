@@ -100,7 +100,7 @@ window.GAME_DB = {
   },
   defaults: {optics:0,cineLight:0,shutter:0,cameraPath:0,blocking:0,transition:0,lut:0,strength:2,texture:0,finish:0,score:0,ambience:0,foley:0,mix:0,shot:1,angle:0,motion:0,composition:0,lens:0,depth:0,color:0,light:0,contrast:0,style:0,direction:0,tempo:0,ratio:0,resolution:1,fps:0,duration:5},
   groups: {
-    optics:['렌즈 특성','초점거리와 별개로 렌즈가 빛을 표현하는 방식을 골라요. 가로로 번지는 불빛과 배경의 흐린 빛망울을 비교해 보세요.',[null,
+    optics:['렌즈 특성','표현 특성이나 실제 렌즈 모델 중 하나를 고르세요. 모델을 고르면 초점거리가 맞춰지고 범위 밖의 초점거리를 고르면 모델은 해제돼요. 사진은 효과를 설명하는 예시예요.',[null,
       ['구면 프라임','또렷한 윤곽과 원형 보케','현대식 구면 단렌즈의 높은 해상력과 둥근 보케','Modern spherical prime with crisp detail and circular bokeh','optic-0'],
       ['아나모픽','가로 빛줄기와 타원 보케','아나모픽 렌즈의 수평 플레어와 세로로 긴 타원형 보케','Anamorphic optics with horizontal flares and tall oval bokeh','optic-1'],
       ['빈티지 프라임','부드러운 빛 번짐','빈티지 단렌즈의 부드러운 윤곽과 따뜻한 베일 플레어','Vintage prime with gentle edge softness and warm veiling flare','optic-2'],
@@ -184,11 +184,8 @@ window.GAME_DB = {
       ['여백 구도','넓은 빈 공간','주변에 비어 있는 공간을 넓게 남긴다.','Leave ample negative space.','shot-0'],
       ['더치 앵글','기울어진 수평선','화면을 비스듬하게 기울여 긴장감을 준다.','Roll the frame to a Dutch angle for tension.','angle-3']
     ]],
-    lens:['렌즈','같은 거리에서 초점거리가 길수록 담기는 범위가 좁아져요. 예시는 화각 차이를 보여 줍니다.',[
-      ['자동','장면에 맞게','','','aperture'],
-      ['24mm 광각','넓은 시야','24mm 광각 렌즈','24mm wide-angle lens','shot-0'],
-      ['50mm 표준','자연스러운 시야','50mm 표준 렌즈','50mm normal lens','shot-1'],
-      ['85mm 망원','좁은 시야','85mm 단망원 렌즈','85mm short telephoto lens','shot-2']
+    lens:['초점거리 · 화각','같은 위치에서 초점거리가 길수록 좁게 담겨요. 가로 36mm 풀프레임 센서의 수평 화각을 무한대 초점 기준으로 계산한 예시예요. 최종 화면 크롭, 접사, 실제 렌즈 설계에 따라 달라질 수 있어요.',[
+      ['자동','장면에 맞게','','','aperture']
     ]],
     depth:['초점과 심도','심도는 선명해 보이는 거리의 범위예요. 얕으면 배경이 흐려지고 깊으면 멀리 있는 풍경도 선명해져요.',[
       ['자동','장면에 맞게','','','focus'],
@@ -387,5 +384,43 @@ for (const key of ['flow', ...Object.keys(window.GAME_DB.sound.sliders),
   }
   for(const group of Object.values(image.checks))for(const key of Object.keys(group))image.defaults[key]=0
   groups.ratio[2].push(...image.groups.ratio[2].slice(groups.ratio[2].length))
+  // Millimetres are stored by index. Keep the three original choices first.
+  video.focal={
+    width:36,sceneWidth:3600,base:12,example:50,
+    lengths:[24,50,85,12,14,15,16,18,20,21,25,28,32,35,40,47,55,58,65,70,75,80,90,100,105,120,135,150,180,200,250,300,400,500,600,800],
+    bands:[
+      [21,'초광각','건축 · 실내 · 광활한 풍경','ultra-wide'],
+      [35,'광각','거리 · 공간을 살린 인물','wide-angle'],
+      [58,'표준','일상 · 대화 · 자연스러운 시선','normal'],
+      [105,'준망원','인물 · 뷰티 · 제품','short telephoto'],
+      [250,'망원','무대 · 스포츠 · 멀리 있는 피사체','telephoto'],
+      [800,'초망원','야생동물 · 항공 · 원거리 경기','super-telephoto']
+    ],
+    // Model, application, description (KO/EN), focal range, starting focal length and example.
+    models:[
+      ['매크로','곤충 · 작은 제품의 질감','접사로 미세한 표면과 디테일을 강조','Resolve minute surface detail in close-up',100,100,100,'optic-0-special','Canon EF 100mm f/2.8L Macro IS USM'],
+      ['대각선 어안','강하게 휘어지는 주변부','화면을 가득 채우는 대각선 어안 특유의 곡선 왜곡','Full-frame fisheye projection with dramatically curved edges',15,15,15,'optic-1-special','Canon EF 8–15mm f/4L Fisheye USM','fisheye'],
+      ['틸트 시프트','좁은 초점 띠 · 미니어처','초점면을 기울여 좁은 띠만 선명한 미니어처 효과','Tilt the focus plane for a narrow band of sharpness and a miniature effect',45,45,45,'optic-2-special','Canon TS-E 45mm f/2.8'],
+      ['프로브 매크로','주변까지 담는 광각 접사','낮은 시점의 광각 접사로 작은 피사체와 주변 환경을 함께 담는다','Wide-angle macro perspective close to the ground, retaining the surroundings',24,24,24,'optic-3-special','Laowa 24mm f/14 2X Macro Probe'],
+      ['광각 줌','실내 · 건축','공간이 넓게 보이는 광각 줌','Wide zoom emphasizing spatial context',16,35,20,'shot-0','Sony FE 16–35mm F2.8 GM II'],
+      ['표준 줌','일상 · 인물','광각에서 준망원까지의 표준 줌','Standard zoom for environmental and portrait framing',24,70,50,'shot-1','Sony FE 24–70mm F2.8 GM II'],
+      ['망원 줌','공연 · 스포츠','먼 피사체를 분리하는 망원 줌','Telephoto zoom isolating a distant subject',70,200,135,'shot-2','Sony FE 70–200mm F2.8 GM OSS II'],
+      ['초망원 줌','야생동물 · 항공','멀리 있는 피사체를 좁게 담는 초망원 줌','Super-telephoto zoom for distant detail',100,400,300,'shot-2','Sony FE 100–400mm F4.5–5.6 GM OSS'],
+      ['시네 프라임','인물과 주변의 균형','부드러운 초점 이탈과 자연스러운 인물 묘사','Gentle focus falloff and natural portrait rendering',47,47,47,'optic-0','ARRI Signature Prime 47mm T1.8'],
+      ['시네 프라임','대화 · 공간감','피사체와 주변 공간을 또렷하게 구분','Clear separation of the subject and its environment',35,35,35,'optic-0','ZEISS Supreme Prime 35mm T1.5'],
+      ['시네 프라임','피부색 · 인물','따뜻한 피부색과 매끄러운 초점 전환부','Warm skin tones and a smooth transition from sharp to defocused areas',50,50,50,'optic-2','Cooke S8/i FF 50mm T1.4'],
+      ['아나모픽 1.6×','넓은 수평 화각','1.6배 아나모픽의 수평 플레어와 타원형 보케','1.6× anamorphic horizontal streaks and oval bokeh',50,50,50,'optic-1','SIRUI Venus 50mm T2.9 1.6×',1.6]
+    ]
+  }
+  const focal=video.focal
+  image.focal=focal
+  const lens=groups.lens[2]
+  for(const mm of focal.lengths){
+    const [,ko,,en]=focal.bands.find(([max])=>mm<=max)
+    lens.push([mm+'mm '+ko,ko,mm+'mm '+ko+' 렌즈',mm+'mm '+en+' lens','shot-0',mm])
+  }
+  for(const [label,desc,ko,en,min,max,start,art,model,projection] of focal.models){
+    groups.optics[2].push([label,desc,model+' · '+ko,model+' · '+en,art,{min,max,start,model,projection}])
+  }
   video.image=image
 }

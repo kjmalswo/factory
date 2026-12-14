@@ -37,13 +37,13 @@ function promptFor(cut, english, library=[], photos=[]) {
   const camera = english
     ? 'Frame ' + instruction('shot') + ' ' + instruction('angle') + '.'
     : instruction('angle') + ' ' + instruction('shot') + '으로 촬영한다.'
-  const lens = instruction('lens')
+  const lens = lensInstructions(s,english)
   const optional = key => s[key] ? instruction(key) : ''
   const grade = s.lut ? optional('lut')+' ('+db.cinema.strengths[s.strength][english?1:0]+')' : describe(['color','contrast'])
   const finish = [grade,!s.cineLight && instruction('light'),optional('texture')].filter(Boolean).join(', ')
   if(isImage()){
     const visual=describe(['style','purpose'])
-    const frame=describe(['shot','angle','lens','optics'])
+    const frame=[describe(['shot','angle']),lens].filter(Boolean).join(', ')
     return [
       visual+'.', ...context, ...details.slice(0,4),
       [frame+'.',instruction('composition'),instruction('depth'),instruction('detail'),instruction('backdrop'),instruction('margin')].filter(Boolean).join(' '),
@@ -54,14 +54,13 @@ function promptFor(cut, english, library=[], photos=[]) {
   }
   const audio = soundInstructions(s,english)
   const path = optional('cameraPath') || instruction('motion')
-  const optics = optional('optics')
   const look = english
     ? 'Visual treatment: ' + finish + '.'
     : finish + ' 효과를 적용한다.'
   return [
     ...context,
     ...details.slice(0,3),
-    [camera,instruction('composition'),path,lens && (english ? 'Use a ' + lens + '.' : lens + '를 사용한다.'),instruction('depth'),optics && optics+'.',optional('shutter'),optional('blocking')].filter(Boolean).join(' '),
+    [camera,instruction('composition'),path,lens && (english?'Lens: ':'렌즈: ')+lens+'.',instruction('depth'),optional('shutter'),optional('blocking')].filter(Boolean).join(' '),
     [english ? 'Style: ' + instruction('style') + '.' : instruction('style') + ' 스타일.',look,instruction('direction'),instruction('tempo')].join(' '),
     [optional('cineLight'),optional('finish'),!(s.silent&&s.transition===4)&&optional('transition')].filter(Boolean).join(' '),
     instructionsForChecks(s,english,false),

@@ -29,6 +29,7 @@ function cinemaGroup(key){
   const s=current().settings
   const [title,,items]=db.groups[key]
   const cards=items.slice(1).map(([name,desc,,,art],idx)=>{
+    if(key==='optics'&&items[idx+1][5])return ''
     const i=idx+1
     let visual
     if(['optics','cineLight'].includes(key))visual=picture(art)
@@ -42,15 +43,26 @@ function cinemaGroup(key){
   const strength=key==='lut'&&s.lut?`<div class="strength row"><span>룩 강도</span><div class="toggle">${cinema.strengths.map(([name],i)=>button('strength:'+i,'',name,s.strength===i?'on':'')).join('')}</div></div>`:''
   return `<div class="row groupTitle"><span class="cineBadge">${icon("film",14)}시네마틱</span><h2>${title}</h2>${button('info:'+key,'info','','small',title+' 설명')}<div class="spacer"></div>
     ${s[key]?button('film:'+key+':0','x','해제','mini'):''}</div>
-    <div class="grid cinematic">${cards}</div>${strength}`
+    <div class="grid cinematic">${cards}</div>${strength}${key==='optics'?modelList(s,items):''}`
 }
 function updateCinema(key,index,trigger){
   const cut=current(), s=cut.settings
   s[key]=key!=='strength'&&s[key]===index?0:index
-  if(key==='cameraPath' && s[key]===1) s.noZoom=0
+  if(key==='cameraPath' && s[key]===1){
+    s.noZoom=0
+    if(fixedLens(s)){
+      s.optics=0
+      if(cut.ref==='optics')cut.ref=s.lens?'lens':db.startRef
+      notify('돌리 줌에 맞춰 단렌즈 선택을 해제했어요.')
+    }
+  }
   if(['optics','cineLight'].includes(key)){
     const other=key==='optics'?'cineLight':'optics'
     cut.ref=s[key]?key:s[other]?other:db.startRef
+  }
+  if(key==='optics'){
+    if(!s.optics&&s.lens)cut.ref='lens'
+    matchModel(cut)
   }
   choices();preview();save()
   const next=document.querySelector('[data-act="'+trigger.dataset.act+'"]')

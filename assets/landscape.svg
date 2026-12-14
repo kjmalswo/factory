@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<g id="scene" stroke="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#264762"/><stop offset=".7" stop-color="#90beca"/><stop offset="1" stop-color="#ffca95"/></linearGradient>
+    <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#a1c4bf"/><stop offset=".32" stop-color="#418097"/><stop offset="1" stop-color="#10273f"/></linearGradient>
+    <linearGradient id="wall"><stop stop-color="#788da0"/><stop offset=".64" stop-color="#ece4cb"/><stop offset="1" stop-color="#ffcc84"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#ffffc4"/><stop offset=".44" stop-color="#ffb741"/><stop offset="1" stop-color="#ff8321" stop-opacity="0"/></radialGradient>
+    <path id="pine" d="M0 0l-24 60h9l-22 38h12l-20 42h38v14h14v-14h38L25 98h12L15 60h9Z"/>
+    <g id="village">
+      <path fill="#fff2cb" d="M0 0h38v26H0ZM43 5h26v21H43Z"/>
+      <path fill="#ae4430" d="M-4 0L12-14h17L42 0ZM40 5l15-14L71 5Z"/>
+      <path fill="#355266" d="M5 7h6v9H5zm12 0h6v9h-6zm10 0h6v19h-6zm25 4h6v15h-6Z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H3600V1320H0Z"/>
+  <circle cx="2270" cy="947" r="115" fill="#fff4cf"/>
+  <path fill="#e1e0db" opacity=".45" d="M200 602l920-56 433 48-989 22zm1560 196 760-43 856 29-905 15Z"/>
+  <path fill="#8392a7" d="M0 850l709-176 370 354 410-179 245 222 321-150 385 214 640-459 520 337v377H0Z"/>
+  <path fill="#ffe7ce" d="M485 730l224-56 182 175-156-75-92 26 54-94zm845 190 159-71 100 91-90-37-20 34-18-46zm1417-4 333-240 305 198-305-110-123 137 32-106Z"/>
+  <path fill="#506a81" d="M0 801l1000 313 135-111 297 99 134-31 76 56 67-34 71 50 68-22 110 28 214-98 154 57 553-187 721 70v337H0Z"/>
+  <path fill="#3f606f" d="M0 1102l1409 102 197-57 136 38 71-40 53 49 104-26 118 17 188-54 354 24 970-150v345H0Z"/>
+  <path fill="#27495a" d="M0 990l1309 201 311 5 123 30 68-27 49 18 135-4 227-64 472-21 906-377v603H0Z"/>
+  <path fill="url(#sea)" d="M0 1246h3600v1154H0Z"/>
+  <g fill="#ffe2ae" opacity=".58">
+    <path d="M2034 1270h377l-181 7zm-82 50h614l-290 11zm-191 111h930l-403 10zm324 170h560l-512 13zm-829 184h1131l-415 16Z"/>
+    <path d="M1441 1292h193l-66 4zm213-22h65l-35 2zm171 18h150l-43 3zm-550 189h251l-63 5Z"/>
+  </g>
+  <path fill="#122e3b" d="M0 1166l1063 18 252 124 148 7L0 1421zm3600-64-694 25-447 136 1141 17Z"/>
+  <path fill="#344650" d="M1321 1412l117-51 155-51 79 5 65-57 81-6 60 22 31 41 69 8 51 53 155 36Z"/>
+  <path fill="#b78561" d="M1650 1343l87-85 81-6 60 22-114 3-34 30zm186 6 42-75 31 41 69 8-55 12-36 40Z"/>
+  <path fill="#5c7255" d="M1544 1338l150-54 45-45 118-5 49 42 76 44-112-8-59-24-76 28Z"/>
+  <use href="#village" transform="translate(1669 1261) scale(.91)"/>
+  <use href="#village" transform="translate(1845 1234) scale(.8)"/>
+  <use href="#pine" fill="#21423e" transform="translate(1753 1188) scale(.48)"/>
+  <use href="#pine" fill="#193c38" transform="translate(1851 1204) scale(.39)"/>
+  <path fill="url(#wall)" d="M1782 1215h36l10 81h-56Z"/>
+  <path fill="#af3c2d" d="M1779 1236h42l2 18h-46Z"/>
+  <path fill="#172f3d" d="M1797 1222h6v9h-6zm0 35h6v9h-6zm-3 19h12v20h-12zm-22-65h56v4h-56zm7-24h42v24h-42z"/>
+  <path fill="#356079" d="M1782 1189h36v20h-36Z"/>
+  <path fill="#feac45" d="M1791 1189h18v20h-18Z"/>
+  <circle fill="url(#light)" cx="1800" cy="1199" r="24"/>
+  <circle fill="#fffbd2" cx="1800" cy="1199" r="5"/>
+  <path fill="#152f3b" d="M1789 1188h1.6v22h-1.6zm20 0h1.6v22h-1.6zm-34-4h50v4h-50zm24-25h2v16h-2z"/>
+  <path fill="#a93225" d="M1775 1184l25-14 25 14Z"/>
+  <path fill="#f3683b" d="M1796 1184l4-14 25 14Z"/>
+  <path fill="none" stroke-width="1.3" stroke="#162b35" d="M1773 1211v-8h54v8m-44-8v8m11-8v8m12-8v8m11-8v8"/>
+  <g fill="#0d2931">
+    <use href="#pine" transform="translate(295 620) scale(5)"/>
+    <use href="#pine" transform="translate(670 980) scale(2)"/>
+    <use href="#pine" transform="translate(3108 511) scale(5)"/>
+    <use href="#pine" transform="translate(3324 601) scale(4)"/>
+    <path d="M0 1330l515 87 290 233 262 47 424 703H0zm3600-37-429 149-451 481-612 477h1492Z"/>
+  </g>
+</g></svg>

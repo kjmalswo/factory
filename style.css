@@ -490,3 +490,37 @@ input[type=range]:disabled{cursor:default}
  .imageMode #action .primary svg{display:none}
  .imageMode .grid.depth{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.focalBox{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.focalRow,.fieldInfo{display:flex;align-items:center;gap:14px}
+.focalRow+.focalRow{margin-top:7px}
+.focalRow>span{width:54px;color:#c8ccd4;font-size:.87rem;font-weight:570;flex:none}
+.focalRow>div{display:flex;gap:6px;flex-wrap:wrap}
+.focalRow button{color:#dee1e5;border:1px solid var(--border);background:#232529;min-width:62px;padding:7px 8px;gap:2px;font-size:.925rem}
+.focalRow button small{font-size:.76rem;opacity:.82}
+.focalRow button.outside{color:#a1a5ae;background:transparent;border-style:dashed}
+.focalRow button:hover,.focalRow button[aria-pressed=true]{border-color:var(--accent);background:var(--wash);color:var(--accent)}
+.fieldInfo{border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:14px;gap:20px}
+.fieldScene{display:block;width:100%;height:100%;stroke:none;filter:var(--filter,none)}
+.fieldInfo>.fieldScene,.fieldInfo>.picture{width:40%;max-width:270px;aspect-ratio:3/2;flex:none;height:auto;border-radius:9px;overflow:hidden}
+.fieldInfo strong{display:block;font-size:1.18rem;margin-bottom:2px}
+.fieldInfo span{font-size:1rem;color:var(--accent);font-weight:650}
+.fieldInfo small{color:var(--muted)}
+.fieldInfo p{font-size:.92rem;margin:5px 0}
+.fieldTag{position:absolute;top:12px;left:12px;color:white;background:#101113b8;padding:4px 9px;border-radius:6px;font-size:.82rem}
+.modelTitle{margin:20px 0 10px}
+.modelCard small{display:block;font-size:.8rem;margin-top:6px;font-weight:450;color:var(--muted)}
+.grid.compactModels{grid-template-columns:repeat(2,minmax(0,1fr))}
+.modelCard .cardtext{overflow-wrap:anywhere}
+.compactModels .modelCard .cardtext{padding-right:35px}
+.compactModels .tick{top:12px}
+@media(max-width:620px){
+ .focalBox{padding:12px}
+ .fieldInfo{gap:12px}
+ .fieldInfo strong{font-size:.95rem}
+ .fieldInfo span,.fieldInfo p,.fieldInfo small{font-size:.8rem}
+ .focalRow{align-items:flex-start;gap:6px}
+ .focalRow>span{width:46px;font-size:.8rem;padding-top:7px}
+ .focalRow button{font-size:.85rem;padding:7px 4px;min-width:54px}
+ .grid.compactModels{grid-template-columns:1fr}
+}

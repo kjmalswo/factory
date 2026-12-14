@@ -83,6 +83,7 @@ function sample(key,i,art){
 }
 function group(key) {
   const s=current().settings
+  if(key==='lens')return focalGroup(s)
   const [label,,items]=db.groups[key]
   const override=Object.keys(cinema.overrides).find(k=>s[k]&&cinema.overrides[k].includes(key))
   const heading=`<div class="row groupTitle"><h2>${label}</h2>${button('info:'+key,'info','','small',label+' 설명')}
@@ -111,7 +112,8 @@ function still(large=false,ungraded=false) {
   const [a,b]=option(s,'ratio')[0].split(':').map(Number)
   const meta=isImage()?[option(s,'ratio')[0],imageSize(s)]:[option(s,'ratio')[0],option(s,'resolution')[0],option(s,'fps')[0]]
   return `<div class="monitor ${large?'large':''}" style="--aspect:${a/b}">
-    <div class="still">${picture(src,ungraded?{...s,lut:0,color:0,contrast:0,texture:0,finish:0}:s,ref==='composition'?'comp'+s.composition:'')}</div>
+    <div class="still">${ref==='lens'?fieldPreview(s,!ungraded):picture(src,ungraded?{...s,lut:0,color:0,contrast:0,texture:0,finish:0}:s,ref==='composition'?'comp'+s.composition:'')}</div>
+    ${ref==='lens'?'<span class="fieldTag">'+focalMM(s)+'mm · 화각 예시</span>':''}
     <div class="hud"><span>${meta.join('<b></b>')}</span><span>${isImage()?icon('image',15):icon('clock-3',14)+s.duration+'초'}</span></div></div>`
 }
 function preview(ungraded=false) {
@@ -254,8 +256,9 @@ function handle(action,trigger){
       if(clearHorizon)cut.settings.horizon=0
       cut.settings[arg]=index
       if(references.includes(arg)) cut.ref=/^(shot|style|angle|optic|art)-/.test(option(cut.settings,arg)[4])?arg:db.startRef
+      if(arg==='lens')setFocal(cut,index)
       if(isImage()&&arg==='shot'&&index>1)cut.settings.whole=0
-      if(override||clearHorizon||isImage()&&['ratio','shot'].includes(arg)) choices()
+      if(arg==='lens'||override||clearHorizon||isImage()&&['ratio','shot'].includes(arg)) choices()
       else trigger.closest('section').innerHTML=group(arg)
       const selected=$('[data-act="'+action+'"]')
       selected.focus({preventScroll:true})
@@ -316,7 +319,8 @@ function handle(action,trigger){
     case 'apply':{
       const settings=(n?state.presets:db.presets)[Number(idx)][1]
       cut.settings={...db.defaults,...settings}
-      cut.ref=cut.settings.optics?'optics':cut.settings.cineLight?'cineLight':(isImage()||cut.settings.style)?'style':'shot'
+      cut.ref=cut.settings.optics?'optics':cut.settings.lens?'lens':cut.settings.cineLight?'cineLight':(isImage()||cut.settings.style)?'style':'shot'
+      matchModel(cut)
       notify('프리셋을 적용했어요.')
       break
     }
