@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101113">
+<title>Framekit — AI 비디오 프롬프트 빌더</title>
+<meta name="description" content="샷 크기, 카메라 무빙, 색감과 조명 예시를 보며 컷별 AI 영상 프롬프트를 만드세요.">
+<link rel="icon" href="assets/mark.svg">
+<link rel="preload" href="assets/pretendard.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="game-db.js"></script>
+<script defer src="prompt.js"></script>
+<script defer src="motion.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header id="bar"></header>
+<nav id="cuts" aria-label="컷 관리"></nav>
+<main>
+  <section id="options" aria-label="촬영 설정">
+    <div id="tabs"></div>
+    <div id="choices"></div>
+  </section>
+  <aside aria-label="장면 편집">
+    <div id="scene">
+      <div id="preview"></div>
+      <div id="fields"></div>
+    </div>
+    <div id="action"></div>
+  </aside>
+</main>
+<dialog aria-labelledby="dialogTitle"></dialog>
+<div id="notice" role="status"></div>
+</body>
+</html>
