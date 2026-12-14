@@ -186,3 +186,97 @@ function removeRecord(item){
   state.library=state.library.filter(r=>r!==item)
   syncLibrary()
 }
+
+// Keep focus in the textarea so Korean composition and the caret stay intact.
+let suggestions=null
+function dismissSuggestions(){
+  if(!suggestions)return
+  const {field,box}=suggestions
+  field.removeAttribute('aria-activedescendant')
+  field.removeAttribute('aria-controls')
+  box.remove()
+  suggestions=null
+}
+function showSuggestions(field,start,end,typed){
+  dismissSuggestions()
+  const box=document.createElement('div')
+  box.className='mentions'
+  box.id='mentionList'
+  box.setAttribute('role','listbox')
+  box.setAttribute('aria-label','자료 삽입')
+  field.parentNode.append(box)
+  field.focus()
+  field.setAttribute('aria-controls',box.id)
+  suggestions={field,start,end,typed,box,index:0}
+  box.onmousedown=e=>e.preventDefault()
+  box.onclick=e=>{
+    const option=e.target.closest('[data-option]')
+    if(option)chooseSuggestion(Number(option.dataset.option))
+  }
+  filterSuggestions('')
+}
+function filterSuggestions(query){
+  const list=suggestions
+  list.index=0
+  const term=query.trim().toLowerCase()
+  list.items=state.library.filter(r=>(r.name+' '+db.recordTypes[r.kind][0]).toLowerCase().includes(term))
+  const box=list.box
+  box.innerHTML=list.items.map((r,i)=>{
+    const [type,,symbol]=db.recordTypes[r.kind]
+    return `<div role="option" id="match-${i}" data-option="${i}">${icon(symbol,16)}<span>${esc(r.name)}</span><small>${type}</small></div>`
+  }).join('')||'<div role="option" id="match-0" data-option="0">＋ 새 자료 등록</div>'
+  highlightSuggestion()
+  const scene=$('#scene')
+  const delta=scene.getBoundingClientRect().top-box.getBoundingClientRect().top+6
+  if(delta>0)scene.scrollTop-=delta
+}
+function highlightSuggestion(){
+  const {box,field,index}=suggestions
+  box.querySelector('[aria-selected=true]')?.setAttribute('aria-selected','false')
+  const active=box.children[index]
+  active.setAttribute('aria-selected','true')
+  field.setAttribute('aria-activedescendant',active.id)
+  if(active.offsetTop<box.scrollTop)box.scrollTop=active.offsetTop
+  else if(active.offsetTop+active.offsetHeight>box.scrollTop+box.clientHeight)
+    box.scrollTop=active.offsetTop+active.offsetHeight-box.clientHeight
+}
+function chooseSuggestion(index){
+  const {field,start,end,items}=suggestions
+  dismissSuggestions()
+  picker={field,start,end}
+  if(items[index])return insertRecord(items[index])
+  filterKind=-1;searchTerm=''
+  recordForm()
+  $('#recordName').value=field.value.slice(start,end).replace(/^@/,'')
+}
+function mentionInput(field,e){
+  const end=field.selectionStart
+  if(e.data==='@'&&field.value[end-1]==='@')return showSuggestions(field,end-1,end,true)
+  if(suggestions?.field!==field)return
+  const {start,typed}=suggestions
+  const query=field.value.slice(start+1,end)
+  if(!typed||end<=start||field.value[start]!=='@'||/[\n@\[\]]/.test(query))return dismissSuggestions()
+  suggestions.end=end
+  filterSuggestions(query)
+}
+document.addEventListener('keydown',e=>{
+  if(!suggestions||e.target!==suggestions.field||e.isComposing||e.keyCode===229)return
+  const {index,box}=suggestions
+  if(['ArrowDown','ArrowUp','Tab'].includes(e.key)){
+    e.preventDefault()
+    const step=e.key==='ArrowUp'||(e.key==='Tab'&&e.shiftKey)?-1:1
+    suggestions.index=(index+step+box.children.length)%box.children.length
+    highlightSuggestion()
+  }else if(e.key==='Enter'){
+    e.preventDefault()
+    chooseSuggestion(index)
+  }else if(['Escape','ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+    dismissSuggestions()
+  }
+})
+document.addEventListener('pointerdown',e=>{
+  if(suggestions&&!suggestions.box.contains(e.target))dismissSuggestions()
+})
+document.addEventListener('focusin',e=>{
+  if(suggestions&&e.target!==suggestions.field)dismissSuggestions()
+})

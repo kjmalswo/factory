@@ -425,3 +425,22 @@ input[type=range]:disabled{cursor:default}
   .project svg{display:none}
   .overridden{max-width:85px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+.mentionWrap{position:relative}
+.mentions{position:absolute;bottom:calc(100% + 5px);width:100%;max-height:min(190px,29dvh);overflow:auto;background:#23252a;border:1px solid #454951;box-shadow:0 6px 24px #0008;z-index:4;border-radius:10px;padding:4px;scrollbar-width:thin;overscroll-behavior:contain}
+.mentions [role=option]{display:flex;gap:10px;align-items:center;padding:9px 10px;cursor:pointer;border-radius:7px;font-size:.94rem}
+.mentions [role=option]:hover{background:#34373d}
+.mentions [aria-selected=true]{color:var(--accent);background:#35432a}
+.mentions [role=option] span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mentions small{margin-left:auto;color:#bec3cb;flex-shrink:0}
+.slot{display:flex;align-items:center;gap:12px;padding:18px 14px;border:1px solid var(--border);background:#151619;margin-top:12px;border-radius:12px}
+.slot b,.slotMessage{color:var(--accent)}
+.slotMessage{margin-top:10px}
+.slot div{min-width:0;flex:1;color:#adb2bc}
+.slot strong,.slot small{display:block;overflow-wrap:anywhere}
+.slot strong{color:white}
+.slot small{margin-top:3px}
+@media(max-width:580px){
+ .slot{flex-wrap:wrap;gap:8px;padding:13px}
+ .slot div{flex-basis:80%}
+ .slot button{flex:1}
+}

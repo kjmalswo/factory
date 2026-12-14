@@ -52,6 +52,7 @@ function cutBar() {
     ${button('add','plus','컷 추가','plain')}</div>
     <div class="spacer"></div>
     ${button('duplicate','copy','<span>컷 복제</span>','plain','컷 복제')}<i></i>
+    ${button('slots','panels-top-left','<span>양식 저장</span>','plain','현재 양식 저장 및 불러오기')}
     ${button('export','download','<span>전체 내보내기</span>','plain','전체 내보내기')}`
   const active = $('#strip .active')
   $('#strip').scrollLeft = Math.max(0,active.offsetLeft - $('#strip').clientWidth/2)
@@ -130,7 +131,7 @@ function fields(){
     ${db.fields.map(([key,label,sym,placeholder])=>`<div class="sceneField">
        <div class="row"><label for="text-${key}"><span>${icon(sym,16)}${label}</span></label><div class="spacer"></div>
        ${button('mention:'+key,'','@ 자료 삽입','mini')}</div>
-       <textarea id="text-${key}" rows="2" data-key="${key}" placeholder="${placeholder}">${esc(current().text[key]||'')}</textarea></div>`).join('')}
+       <div class="mentionWrap"><textarea aria-autocomplete="list" id="text-${key}" rows="2" data-key="${key}" placeholder="${placeholder}">${esc(current().text[key]||'')}</textarea></div></div>`).join('')}
        ${button('empty','trash-2','설명 비우기','plain clear')}`
 }
 function render() {
@@ -223,7 +224,14 @@ function handle(action,trigger){
       return recordForm(record())
     case 'remove':return confirmAction('자료 삭제',esc(record().name)+' 자료를 보관함과 연결된 모든 컷에서 삭제할까요? 본문에는 이름만 남아요.','removeYes:'+arg,'삭제')
     case 'removeYes':return removeRecord(record())
-    case 'mention':return launchLibrary($('#text-'+arg))
+    case 'mention':{
+      const field=$('#text-'+arg)
+      return showSuggestions(field,field.selectionStart,field.selectionEnd,false)
+    }
+    case 'slots':return slotPanel()
+    case 'write':case 'overwrite':return writeSlot(n,act==='overwrite')
+    case 'restore':return confirmAction('양식 불러오기',(n+1)+'번 양식으로 현재 컷 목록과 설정, 프리셋을 교체합니다. 현재 작업을 남기려면 먼저 다른 칸에 저장하세요.','loadSlot:'+n,'불러오기')
+    case 'loadSlot':return restoreSlot(n)
     case 'insert':return insertRecord(record())
     case 'switch':document.body.classList.toggle('editScene');return
     case 'close': return dialog.close()
@@ -347,9 +355,7 @@ document.addEventListener('input',e=>{
     const field=e.target
     current().text[key]=field.value
     refreshLinks();save()
-    if(e.data==='@'&&!e.isComposing&&e.inputType==='insertText'&&field.value[field.selectionStart-1]==='@'){
-      launchLibrary(field,true)
-    }
+    mentionInput(field,e)
   }
 })
 document.addEventListener('change',async e=>{
