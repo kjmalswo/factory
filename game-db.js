@@ -1,52 +1,112 @@
 // 각 선택지는 화면 이름, 쉬운 설명, 한국어·영어 연출 지시, 예시 자료 순서로 구성합니다.
 window.GAME_DB = {
   tabs: [
-    ['camera','카메라',['shot','angle','motion','composition','lens','depth']],
-    ['palette','색감 · 조명',['color','light','contrast']],
-    ['clapperboard','연출 스타일',['style','direction','tempo']],
+    ['camera','카메라',['shot','angle','motion','cameraPath','composition','lens','optics','depth','shutter']],
+    ['palette','색감 · 조명',['color','contrast','lut','light','cineLight','texture','finish']],
+    ['clapperboard','연출 스타일',['style','direction','blocking','tempo','transition']],
     ['settings-2','영상 규격',['ratio','resolution','fps','duration']],
-    ['film','시네마틱',[]]
+    ['audio-lines','사운드',[]]
   ],
-  waveforms:{
-    heart:[81, 65, 55, 9, 7, 44, 87, 64, 13, 7, 6, 89, 70, 21, 8, 6, 85, 67, 39, 8, 7, 67, 73, 66, 11, 7, 6, 91, 39, 9],
-    impact:[91, 79, 64, 54, 41, 32, 26, 21, 17, 14, 12, 10, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
-    piano:[65, 68, 67, 88, 89, 57, 69, 79, 58, 39, 60, 82, 71, 64, 49, 53, 91, 70, 60, 82, 76, 80, 89, 73, 64, 51, 41, 32, 19, 10],
-    rain:[53, 78, 58, 73, 77, 79, 67, 82, 68, 69, 71, 68, 70, 91, 80, 68, 79, 69, 71, 67, 65, 70, 73, 70, 72, 72, 68, 69, 42, 19],
-    riser:[6, 6, 7, 8, 9, 11, 13, 16, 18, 22, 26, 29, 34, 38, 42, 48, 55, 58, 61, 68, 76, 79, 84, 91, 40, 22, 16, 11, 8, 6],
-    steps:[6, 61, 61, 25, 14, 72, 54, 23, 14, 77, 52, 20, 12, 78, 51, 18, 13, 91, 42, 18, 12, 89, 33, 16, 66, 69, 29, 16, 40, 17],
-    strings:[14, 26, 37, 44, 48, 52, 55, 59, 65, 69, 70, 72, 74, 76, 80, 82, 84, 86, 88, 88, 90, 89, 91, 87, 84, 81, 78, 73, 50, 22],
-    surf:[83, 85, 83, 74, 67, 61, 60, 48, 43, 39, 36, 42, 45, 55, 63, 70, 78, 79, 85, 87, 91, 80, 80, 70, 62, 56, 44, 41, 23, 13],
-    synth:[28, 37, 46, 46, 53, 59, 62, 70, 76, 81, 81, 79, 75, 65, 56, 64, 78, 89, 91, 87, 79, 66, 60, 57, 63, 66, 68, 65, 44, 20],
-    tension:[75, 43, 84, 50, 77, 70, 67, 77, 39, 90, 49, 79, 51, 78, 59, 62, 83, 42, 91, 54, 87, 66, 86, 64, 68, 84, 45, 84, 37, 20],
-    traffic:[70, 79, 80, 83, 79, 78, 91, 82, 84, 80, 83, 81, 78, 78, 81, 77, 76, 80, 81, 76, 82, 78, 79, 80, 78, 79, 79, 71, 51, 22],
-    wind:[69, 72, 88, 88, 91, 87, 82, 88, 75, 66, 56, 48, 42, 37, 35, 39, 42, 53, 66, 71, 78, 87, 87, 89, 88, 89, 82, 72, 41, 17]
-  },
   cinema: {
-    pages:[
-      ['aperture','렌즈 · 촬영',['optics','cineLight','shutter']],
-      ['clapperboard','영화 기법',['cameraPath','blocking','transition']],
-      ['palette','LUT · 후처리',['lut','texture','finish']],
-      ['audio-lines','사운드',['score','ambience','foley','mix']]
-    ],
-    audio:['score','ambience','foley'],
+    keys:['optics','cineLight','shutter','cameraPath','blocking','transition','lut','texture','finish'],
     overrides:{cineLight:['light'],cameraPath:['motion'],lut:['color','contrast']},
-    strengths:[['은은하게','subtle',.38],['보통','moderate',.7],['강하게','strong',1]],
-    tips:[
-      '렌즈와 조명은 마지막에 고른 예시를 보여줘요. 다시 누르면 선택이 해제돼요.',
-      '무빙, 장면 연출, 컷 마무리를 하나씩 조합하세요. 특수 무빙은 기본 무빙을 대신해요.',
-      'LUT를 선택하면 기본 색감과 대비 대신 이 색보정을 사용해요.',
-      '재생 버튼으로 5초간 들어보세요. 카드를 선택하면 프롬프트에 담겨요.'
-    ]
+    strengths:[['은은하게','subtle',.38],['보통','moderate',.7],['강하게','strong',1]]
+  },
+  checks:{
+    camera:{
+      horizon:['수평 유지','카메라의 수평을 유지한다.','Keep the horizon level.'],
+      noZoom:['줌 금지','촬영 중 렌즈의 초점거리를 고정한다.','Keep the focal length fixed throughout.']
+    },
+    palette:{
+      exposure:['노출 고정','컷 안에서 자동 노출 변화를 막는다.','Lock exposure throughout the shot.'],
+      whiteBalance:['화이트 밸런스 고정','화이트 밸런스를 일정하게 유지한다.','Lock white balance throughout the shot.'],
+      noFlicker:['깜빡임 방지','조명과 화면의 불필요한 깜빡임을 억제한다.','Prevent unintended lighting flicker.']
+    },
+    clapperboard:{
+      identity:['인물 외형 유지','얼굴과 신체 특징을 일관되게 유지한다.','Maintain consistent facial features and body proportions.'],
+      costume:['의상 유지','의상과 소품의 형태와 색상을 유지한다.','Preserve wardrobe and prop shapes and colors.']
+    },
+    'settings-2':{
+      noCaptions:['자막 제외','화면에 자막을 넣지 않는다.','Do not add subtitles.'],
+      noLogo:['로고 제외','화면에 로고나 워터마크를 추가하지 않는다.','Do not add logos or watermarks.'],
+      noBars:['검은 여백 제외','검은 여백 없이 지정한 화면 비율을 가득 채운다.','Fill the requested frame without black bars.']
+    },
+    'audio-lines':{
+      silent:['전체 무음','대사, 음악, 환경음, 효과음 없이 완전한 무음으로 만든다.','Keep the entire shot silent, with no dialogue, music, ambience or effects.'],
+      noMusic:['배경음악 제외','배경음악은 넣지 않는다.','Use no background score.'],
+      duck:['대사 우선','말하는 동안 배경음을 낮춰 대사를 또렷하게 전달한다.','Duck the background under speech to preserve intelligibility.'],
+      sync:['동작과 소리 동기화','접촉과 움직임이 일어나는 순간에 효과음을 맞춘다.','Sync effects precisely to on-screen movement and contact.'],
+      clean:['잡음 제거','의도하지 않은 잡음과 전기적 웅웅거림을 제거한다.','Remove unintended hiss and electrical hum.']
+    }
+  },
+  sound:{
+    sections:[
+      ['sliders-horizontal','음색과 질감',['warmth','brightness','bass','textureSound']],
+      ['waves','공간과 거리',['distance','width','reverb','depthSound']],
+      ['gauge','리듬과 강약',['pace','density','dynamics','attack']],
+      ['audio-lines','소리의 비중',['voice','music','environment','effects']]
+    ],
+    flow:[
+      ['일정하게','처음부터 끝까지 고른 강도를 유지한다.','Hold a steady intensity throughout.','M0 22 H120'],
+      ['점점 고조','낮은 강도로 시작해 마지막 순간까지 점차 고조시킨다.','Build gradually from a quiet opening to a peak at the end.','M0 36 C50 36 87 28 120 6'],
+      ['정점 후 여운','중간에 정점을 찍고 소리가 서서히 잦아들게 한다.','Peak midway, then taper into a lingering tail.','M0 36 Q37 34 58 5 Q70 33 120 36'],
+      ['갑자기 정적','긴장감을 쌓다가 끝나기 직전 소리를 끊어 정적을 남긴다.','Build tension and cut abruptly to silence just before the end.','M0 31 Q55 29 92 6 V39 H120']
+    ],
+    // 슬라이더 이름, 한국어 5단계, 영어 5단계
+    sliders:{
+      warmth:['온도감',['차갑고 금속적인 음색','서늘한 음색','중립적인 음색','온기 있는 음색','포근하고 둥근 음색'],['icy metallic tone','cool timbre','neutral timbre','warm timbre','lush rounded warmth']],
+      brightness:['밝기',['고역이 묻힌 어두운 소리','차분한 고역','균형 잡힌 고역','밝고 맑은 고역','반짝이는 고역'],['dark rolled-off highs','restrained treble','balanced highs','clear bright highs','sparkling treble']],
+      bass:['저음의 무게',['얇고 가벼운 저음','절제된 저음','고른 저음','묵직한 저음','몸에 울리는 극저음'],['thin low end','restrained bass','balanced bass','weighty bass','deep tactile sub-bass']],
+      textureSound:['질감',['매끈한 질감','부드러운 질감','자연스러운 질감','입자가 느껴지는 질감','거칠게 갈라지는 질감'],['silky smooth texture','soft texture','natural texture','audible grain','gritty fractured texture']],
+      distance:['청취 거리',['귀에 닿을 듯 가까이','바로 앞에서','중간 거리에서','멀리 떨어져서','아득한 원경에서'],['intimate ear-close perspective','close foreground perspective','mid-distance perspective','distant perspective','far on the horizon']],
+      width:['좌우 폭',['중앙에 모인 모노','좁은 스테레오','자연스러운 좌우 폭','넓게 펼친 스테레오','양옆을 감싸는 공간감'],['centered mono image','narrow stereo','natural stereo width','wide stereo','enveloping stereo field']],
+      reverb:['잔향 길이',['잔향 없이 건조하게','짧은 잔향','적당한 잔향','길게 남는 잔향','아주 긴 잔향'],['dry with no reverb','short decay','moderate reverb','long decay','very long reverb tail']],
+      depthSound:['앞뒤 분리',['한 평면에 모인 소리','얕은 공간감','자연스러운 깊이','전경과 배경이 뚜렷하게','여러 겹의 깊은 공간감'],['single flat sound plane','shallow depth','natural spatial depth','distinct foreground and background','deeply layered spatial planes']],
+      pace:['리듬 속도',['매우 느린 호흡','느긋한 리듬','보통 속도의 리듬','빠른 리듬','몰아치는 빠른 박동'],['very slow pacing','unhurried pulse','moderate pulse','brisk rhythm','rapid urgent pulse']],
+      density:['소리의 밀도',['여백이 많은 최소 구성','드문드문 놓인 소리','적당한 소리의 밀도','촘촘히 겹친 소리','빈틈없이 빽빽한 소리'],['minimal layers with ample space','sparse layers','moderate density','densely layered texture','very dense overlapping layers']],
+      dynamics:['강약 차이',['거의 일정한 음량','작은 강약 차이','자연스러운 강약','뚜렷한 강약 대비','극적인 음량 대비'],['nearly level volume','narrow dynamics','natural dynamics','strong dynamic contrast','dramatic dynamic range']],
+      attack:['소리의 시작',['천천히 스며드는 시작','부드러운 시작','자연스러운 시작','또렷한 타격감','날카롭고 즉각적인 시작'],['gradual swells','soft attacks','natural attacks','defined transients','sharp immediate attacks']],
+      voice:['목소리',['아주 작은 목소리','뒤로 물러난 목소리','균형 잡힌 목소리','또렷한 목소리','목소리를 전면에'],['very quiet vocals','recessed vocals','balanced vocals','clear vocals','upfront vocals']],
+      music:['배경음악',['희미한 배경음악','절제된 배경음악','균형 잡힌 배경음악','존재감 있는 음악','음악을 전면에'],['barely audible score','subdued score','balanced score','prominent score','music in the foreground']],
+      environment:['환경음',['희미한 환경음','낮게 깔리는 환경음','균형 잡힌 환경음','선명한 환경음','환경음을 전면에'],['faint ambience','low background ambience','balanced ambience','distinct ambience','ambience in the foreground']],
+      effects:['효과음',['희미한 효과음','절제된 효과음','균형 잡힌 효과음','존재감 있는 효과음','효과음을 전면에'],['faint effects','subdued effects','balanced effects','prominent effects','effects in the foreground']]
+    }
+  },
+  legacySound:{
+    score:[null,
+      ['미니멀 피아노', '여백을 둔 미니멀 피아노 선율', 'Sparse piano motif with lingering pauses'],
+      ['스트링 스웰', '현악 합주가 점차 부풀어 오르는 크레셴도', 'Gradually swelling orchestral strings'],
+      ['서스펜스', '긴장감을 높이는 낮은 음의 오스티나토', 'Low pulsing ostinato building suspense'],
+      ['앰비언트 신스', '공간을 채우는 신스 패드와 잔잔한 아르페지오', 'Spacious synth pads and soft arpeggios']
+    ],
+    ambience:[null,
+      ['빗소리', '빗방울이 바닥을 두드리는 소리', 'Steady rain with close droplets'],
+      ['바람', '간헐적으로 세지는 바람 소리', 'Intermittent gusts of wind'],
+      ['파도', '해안에서 밀려오고 부서지는 파도', 'Rolling surf washing ashore'],
+      ['도시 거리', '멀리서 들리는 교통 소음과 간헐적인 경적', 'Distant traffic with an occasional horn']
+    ],
+    foley:[null,
+      ['발걸음', '동작에 맞춘 질감 있는 발소리', 'Textured footsteps synchronized with movement'],
+      ['심장 박동', '인물의 긴장을 드러내는 가까운 심장 박동', 'Close heartbeat conveying tension'],
+      ['저음 임팩트', '결정적인 순간에 묵직하게 울리는 저음 타격', 'Single bass impact at the dramatic beat'],
+      ['라이저', '절정으로 갈수록 음높이와 강도가 올라가는 라이저', 'Riser climbing in pitch and intensity toward the climax']
+    ],
+    mix:[null,
+      ['대사 중심', '말할 때에는 배경음을 낮춰 대사가 또렷하게 들리게 한다.', 'Duck the background under speech for clear dialogue.'],
+      ['밀착 수음', '가까이서 녹음한 질감과 미세한 호흡을 강조한다.', 'Emphasize close-miked detail and subtle breathing.'],
+      ['와이드 스테레오', '주변 소리는 좌우로 넓게 펼치고 핵심 소리는 중앙에 둔다.', 'Spread ambience in wide stereo with the main sound centered.'],
+      ['공간 잔향', '넓은 공간처럼 천천히 사라지는 잔향을 남긴다.', 'Let a spacious reverberant tail decay slowly.']
+    ],
   },
   defaults: {optics:0,cineLight:0,shutter:0,cameraPath:0,blocking:0,transition:0,lut:0,strength:2,texture:0,finish:0,score:0,ambience:0,foley:0,mix:0,shot:1,angle:0,motion:0,composition:0,lens:0,depth:0,color:0,light:0,contrast:0,style:0,direction:0,tempo:0,ratio:0,resolution:1,fps:0,duration:5},
   groups: {
-    optics:['시네마 렌즈','초점거리와 별개로 렌즈가 빛을 표현하는 방식을 골라요. 가로로 번지는 불빛과 배경의 흐린 빛망울을 비교해 보세요.',[null,
+    optics:['렌즈 특성','초점거리와 별개로 렌즈가 빛을 표현하는 방식을 골라요. 가로로 번지는 불빛과 배경의 흐린 빛망울을 비교해 보세요.',[null,
       ['구면 프라임','또렷한 윤곽과 원형 보케','현대식 구면 단렌즈의 높은 해상력과 둥근 보케','Modern spherical prime with crisp detail and circular bokeh','optic-0'],
       ['아나모픽','가로 빛줄기와 타원 보케','아나모픽 렌즈의 수평 플레어와 세로로 긴 타원형 보케','Anamorphic optics with horizontal flares and tall oval bokeh','optic-1'],
       ['빈티지 프라임','부드러운 빛 번짐','빈티지 단렌즈의 부드러운 윤곽과 따뜻한 베일 플레어','Vintage prime with gentle edge softness and warm veiling flare','optic-2'],
       ['페츠발','소용돌이치는 배경','페츠발 렌즈의 선명한 중심과 가장자리를 감싸는 회오리 보케','Petzval lens with a sharp center and swirling peripheral bokeh','optic-3']
     ]],
-    cineLight:['영화 조명','얼굴의 밝은 면과 어두운 면이 어디서 갈리는지 살펴보세요. 선택하면 기본 조명 대신 이 조명을 사용해요.',[null,
+    cineLight:['조명 연출','얼굴의 밝은 면과 어두운 면이 어디서 갈리는지 살펴보세요. 선택하면 기본 조명 대신 이 조명을 사용해요.',[null,
       ['렘브란트','뺨 위의 작은 빛 삼각형','사선 위에서 주광을 비춰 어두운 뺨에 작은 빛의 삼각형을 남긴다.','Use a high side key to form a Rembrandt triangle on the shadow cheek.','keylight-0'],
       ['실루엣','윤곽만 남기는 역광','밝은 배경 앞에서 피사체를 어두운 실루엣으로 남긴다.','Expose for the bright background, leaving the subject in silhouette.','keylight-1'],
       ['네온 스플릿','양쪽에서 다른 색의 빛','청록과 자홍 네온을 양쪽에서 비춰 얼굴에 색의 경계를 만든다.','Split the face with opposing cyan and magenta neon sources.','keylight-2'],
@@ -97,30 +157,6 @@ window.GAME_DB = {
       ['블룸','광원이 부드럽게 번짐','하이라이트에 부드러운 블룸을 더한다.','Let highlights bloom gently.','bloom'],
       ['비네팅','모서리를 어둡게','화면 가장자리를 어둡게 눌러 시선을 모은다.','Add a soft dark vignette.','vignette'],
       ['디퓨전','몽환적인 안개 효과','확산 필터처럼 피부와 밝은 빛을 부드럽게 퍼뜨린다.','Soften skin and lights through a mist diffusion filter.','mist']
-    ]],
-    score:['영화 음악','장면의 감정을 이끌 음악을 골라요. 재생 아이콘을 눌러도 선택한 설정은 바뀌지 않아요.',[null,
-      ['미니멀 피아노','잔잔한 여운','여백을 둔 미니멀 피아노 선율','Sparse piano motif with lingering pauses','piano'],
-      ['스트링 스웰','감정이 차오르는 현악','현악 합주가 점차 부풀어 오르는 크레셴도','Gradually swelling orchestral strings','strings'],
-      ['서스펜스','불안한 저음 반복','긴장감을 높이는 낮은 음의 오스티나토','Low pulsing ostinato building suspense','tension'],
-      ['앰비언트 신스','공간을 채우는 전자음','공간을 채우는 신스 패드와 잔잔한 아르페지오','Spacious synth pads and soft arpeggios','synth']
-    ]],
-    ambience:['공간 환경음','장소가 느껴지도록 장면 전체에 깔리는 소리예요.',[null,
-      ['빗소리','가까운 물방울','빗방울이 바닥을 두드리는 소리','Steady rain with close droplets','rain'],
-      ['바람','스치는 공기','간헐적으로 세지는 바람 소리','Intermittent gusts of wind','wind'],
-      ['파도','밀려오고 물러나는 물결','해안에서 밀려오고 부서지는 파도','Rolling surf washing ashore','surf'],
-      ['도시 거리','멀리서 지나는 차량','멀리서 들리는 교통 소음과 간헐적인 경적','Distant traffic with an occasional horn','traffic']
-    ]],
-    foley:['효과음','동작에 맞추거나 중요한 순간을 강조하는 소리예요.',[null,
-      ['발걸음','걸음에 맞춘 폴리','동작에 맞춘 질감 있는 발소리','Textured footsteps synchronized with movement','steps'],
-      ['심장 박동','가까운 맥박','인물의 긴장을 드러내는 가까운 심장 박동','Close heartbeat conveying tension','heart'],
-      ['저음 임팩트','장면의 정점에 한 번','결정적인 순간에 묵직하게 울리는 저음 타격','Single bass impact at the dramatic beat','impact'],
-      ['라이저','점점 높아지는 긴장','절정으로 갈수록 음높이와 강도가 올라가는 라이저','Riser climbing in pitch and intensity toward the climax','riser']
-    ]],
-    mix:['사운드 믹싱','소리의 거리감과 우선순위를 지시해요. 미리듣기는 위 세 가지 음원만 합쳐서 들려줍니다.',[null,
-      ['대사 중심','목소리가 선명하게','말할 때에는 배경음을 낮춰 대사가 또렷하게 들리게 한다.','Duck the background under speech for clear dialogue.','message-square-text'],
-      ['밀착 수음','작은 숨소리까지','가까이서 녹음한 질감과 미세한 호흡을 강조한다.','Emphasize close-miked detail and subtle breathing.','audio-lines'],
-      ['와이드 스테레오','좌우 공간을 넓게','주변 소리는 좌우로 넓게 펼치고 핵심 소리는 중앙에 둔다.','Spread ambience in wide stereo with the main sound centered.','move-horizontal'],
-      ['공간 잔향','길게 울리는 소리','넓은 공간처럼 천천히 사라지는 잔향을 남긴다.','Let a spacious reverberant tail decay slowly.','waves']
     ]],
     shot:['샷 크기','화면에 피사체를 얼마나 크게 담을지 정해요. 장소를 소개할 때는 넓게, 감정을 보여줄 때는 가까이 담아 보세요.',[
       ['와이드 샷','배경과 인물 전체','풍경과 피사체 전체를 넓게 담는 와이드 샷','a wide shot establishing the subject in its surroundings','shot-0'],
@@ -210,6 +246,12 @@ window.GAME_DB = {
     ]],
     duration:['영상 길이','한 컷의 길이를 초 단위로 정해요. 5초 내외의 짧은 컷에는 주된 행동 하나를 담는 것이 좋아요.',[3,5,8,10,15]]
   },
+  recordTypes:[
+    ['등장인물','Character','person-standing','예: 서준','외모, 나이대, 의상, 말투, 습관 등 매번 유지할 특징'],
+    ['공간','Location','map-pin','예: 해안가 작업실','구조, 가구 배치, 창문 방향, 주변 풍경 등'],
+    ['소품','Prop','frame','예: 낡은 필름 카메라','모양, 재질, 색, 크기, 고유한 표식 등'],
+    ['기타','Reference','bookmark','예: 도시의 색감','여러 컷에서 반복해서 사용할 내용']
+  ],
   fields:[
     ['subject','피사체와 행동','person-standing','누가 무엇을 하나요?','주황색 재킷을 입은 여행자가 걸음을 멈추고 먼 산을 바라본다.','Subject and action'],
     ['setting','배경과 환경','map-pin','시간, 장소, 날씨 등을 묘사해 주세요.','해가 지는 산속 호수. 산등성이에 눈이 남아 있고 바람에 잔물결이 인다.','Setting'],
@@ -219,8 +261,8 @@ window.GAME_DB = {
     ['exclude','제외할 요소','ban','예: 자막, 로고, 흔들림','텍스트, 로고, 의상 변화','Avoid']
   ],
   presets:[
-    ['시네마틱 · 네온 스릴러',{optics:2,cineLight:3,shutter:2,cameraPath:1,blocking:3,lut:6,strength:1,texture:2,score:3,ambience:1,ratio:6}],
-    ['시네마틱 · 회상 장면',{optics:3,cineLight:2,shutter:3,transition:2,lut:4,texture:3,finish:2,score:1,ambience:3,ratio:7}],
+    ['시네마틱 · 네온 스릴러',{optics:2,cineLight:3,shutter:2,cameraPath:1,blocking:3,lut:6,strength:1,texture:2,warmth:1,bass:5,density:4,flow:2,dynamics:4,ratio:6}],
+    ['시네마틱 · 회상 장면',{optics:3,cineLight:2,shutter:3,transition:2,lut:4,texture:3,finish:2,warmth:5,attack:1,reverb:4,width:4,flow:3,ratio:7}],
     ['여행 영화',{shot:0,motion:1,color:4,depth:2,ratio:5,duration:8}],
     ['세로형 인물 영상',{shot:2,depth:1,motion:3,ratio:1,light:1,fps:1}],
     ['제품 광고',{shot:2,motion:5,direction:2,light:3,resolution:2}],
@@ -229,10 +271,18 @@ window.GAME_DB = {
   guide:[
     ['카메라와 영상 설정 선택','사진과 설명을 비교해 원하는 옵션을 선택하세요. 제목 옆의 ⓘ를 누르면 용어 설명을 볼 수 있어요. 무빙 예시에서는 카메라 움직임을 비교할 수 있어요.'],
     ['미리보기 읽는 법','미리보기는 선택한 항목을 설명하는 참고 이미지예요. 샷 크기, 앵글, 구도, 렌즈, 심도, 표현 방식은 마지막으로 고른 예시를 기준으로 표시해요. 비율과 색감 효과는 함께 적용돼요. 입력한 글로 영상을 생성하지 않아요.'],
-    ['시네마틱 설정','시네마틱 탭에서 원하는 카드만 골라요. 한 번 더 누르면 해제돼요. 특수 무빙, 영화 조명, LUT는 대응하는 기본 설정보다 우선하며 기본 설정을 변경하면 해당 특수 효과가 해제돼요. 색보정은 참고 이미지에 적용되며 LUT 파일을 내보내지 않아요. 사운드는 5초 합성 예시로 제공되며 프롬프트에는 소리의 특징을 글로 담아요.'],
+    ['시네마틱 설정','카메라, 색감 · 조명, 연출 스타일에서 시네마틱 표시가 있는 옵션을 고르세요. 한 번 더 누르면 해제돼요. 특수 무빙, 조명 연출, LUT는 대응하는 기본 설정보다 우선하며 기본 설정을 변경하면 해제돼요. 색보정은 참고 이미지에 적용되며 LUT 파일은 내보내지 않아요.'],
+    ['사운드 디자인','구체적인 소리는 장면 설명에 쓰고, 사운드 탭에서는 음색과 공간, 리듬, 강약을 조절해요. 회색 슬라이더는 프롬프트에 포함되지 않아요. 값을 눌러 개별 해제할 수 있어요. 전체 무음은 입력한 대사와 사운드를 보존하고 출력할 때만 제외해요.'],
+    ['간편 설정','각 메뉴의 체크박스를 켜면 해당 지시가 프롬프트에 추가돼요. 체크를 해제하면 해당 지시가 빠져요.'],
+    ['자료 보관함','등장인물, 공간, 소품 등을 등록한 뒤 원하는 컷에 체크하세요. 입력 중 @를 쓰거나 자료 삽입을 누르면 커서 자리에 이름이 들어가요. 본문 속 @[이름]은 프롬프트에서 이름으로 바뀌고 세부 정보는 컷마다 한 번만 들어갑니다. 원본을 수정하면 연결된 컷이 함께 바뀌어요.'],
     ['장면 설명 작성','누가, 어디서, 무엇을 하는지 적고 대사와 소리를 더해 보세요. 빈 항목은 프롬프트에서 빠져요. 예시 채우기는 비어 있는 칸만 채워요.'],
-    ['여러 컷 만들기','컷 추가는 촬영 설정만, 컷 복제는 설명까지 복사해요. 컷 이름 옆의 더보기에서 순서를 바꾸거나 삭제할 수 있어요. 프리셋에는 촬영 설정만 저장돼요.'],
+    ['여러 컷 만들기','컷 추가는 영상과 사운드 설정만, 컷 복제는 설명까지 복사해요. 컷 이름 옆의 더보기에서 순서를 바꾸거나 삭제할 수 있어요. 프리셋에는 영상과 사운드 설정만 저장돼요.'],
     ['프롬프트 사용','프롬프트 만들기에서 현재 컷이나 전체 컷을 골라 복사하세요. 영어 모드에서도 직접 쓴 내용과 대사는 유지돼요. 모델에 따라 영상 규격과 소리는 생성 도구에서 따로 설정해야 해요.'],
-    ['저장 위치','이 브라우저에 자동 저장돼요. 기기를 옮기거나 브라우저 데이터를 지우기 전에 전체 내보내기에서 프로젝트 파일을 내려받으세요. 프로젝트 이름을 누르면 파일을 열 수 있어요.']
+    ['저장 위치','자료 보관함은 이 브라우저에서 새 프로젝트에도 유지돼요. 프로젝트 파일에는 보관함 전체가 포함돼요. 기기를 옮기거나 브라우저 데이터를 지우기 전에 전체 내보내기에서 프로젝트 파일을 내려받으세요. 프로젝트 이름을 누르면 파일을 열 수 있어요.']
   ]
+}
+// Unspecified sound values and unchecked instructions do not affect a prompt.
+for (const key of ['flow', ...Object.keys(window.GAME_DB.sound.sliders),
+  ...Object.values(window.GAME_DB.checks).flatMap(group => Object.keys(group))]) {
+  window.GAME_DB.defaults[key] = 0
 }

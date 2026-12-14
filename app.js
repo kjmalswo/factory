@@ -2,22 +2,16 @@ const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 const storageKey = 'framekit-v1'
 const references = ['shot','angle','style','composition','lens','depth','optics','cineLight']
-const freshCut = (settings=db.defaults,ref='shot') => ({name:'',settings:{...settings},text:{},ref})
-const initial = () => ({name:'새 프로젝트',cuts:[freshCut()],index:0,presets:[],english:false})
+const freshCut = (settings=db.defaults,ref='shot') => ({name:'',settings:{...settings},text:{},links:[],ref})
+const initial = () => ({name:'새 프로젝트',cuts:[freshCut()],index:0,library:[],presets:[],english:false})
 function parseProject(raw) {
   const data = JSON.parse(raw)
-  function validSettings(s) {
-    if (!s || typeof s!=='object' || Array.isArray(s)) return false
-    restoredSettings(s)
-    return Object.keys(db.defaults).every(k => Number.isInteger(s[k]) && (k==='duration'
-      ? s[k]>0 && s[k]<=120
-      : s[k]>=0 && s[k]<(k==='strength'?cinema.strengths:db.groups[k][2]).length))
-  }
   if(typeof data.name!=='string' || !Array.isArray(data.cuts) || !data.cuts.length ||
      !Number.isInteger(data.index) || !data.cuts[data.index] ||
      !data.cuts.every(c=> typeof c.name==='string' && validSettings(c.settings) &&
        references.includes(c.ref) && /^(shot|style|angle|optic|keylight)-/.test(option(c.settings,c.ref)?.[4]) && c.text && db.fields.every(([k])=> typeof (c.text[k]??'')==='string')) ||
      !Array.isArray(data.presets) || !data.presets.every(p=> typeof p[0]==='string' && validSettings(p[1]))) throw Error()
+  validateLibrary(data)
   return data
 }
 let state = initial(),tab=0,timer
@@ -48,6 +42,7 @@ function bar() {
     <i></i><button class="project" data-act="project"><span>${esc(state.name)}</span>${icon('pencil',15)}</button>
     <div class="spacer"></div><span id="saved" title="현재 브라우저에 저장"></span><i></i>
     ${button('guide','circle-help','<span>사용 가이드</span>','plain','사용 가이드')}
+    ${button('library','folder-open','<span>자료 보관함</span>','plain','자료 보관함')}
     ${button('presets','bookmark','<span>프리셋</span>','outline','프리셋')}`
 }
 function cutBar() {
@@ -63,7 +58,7 @@ function cutBar() {
 }
 function drawTabs() {
   $('#tabs').innerHTML=db.tabs.map(([sym,title],i)=>button('tab:'+i,sym,title,tab===i?'selected':'')).join('')+
-    '<div class="spacer"></div>'+button('reset','rotate-ccw','<span>초기화</span>','plain','촬영 설정 초기화')
+    '<div class="spacer"></div>'+button('reset','rotate-ccw','<span>초기화</span>','plain','영상·사운드 설정 초기화')
 }
 function colorEffect(s) {
   const light=s.cineLight?0:s.light
@@ -105,12 +100,11 @@ function group(key) {
     (key==='motion'&&!override&&s.motion!==0?`<p class="note">${option(s,key)[2]}</p>`:'')
 }
 function choices(){
-  if(isCinema()){
-    $('#choices').innerHTML=cinemaChoices()
-    return
-  }
-  $('#choices').innerHTML=db.tabs[tab][2].map(g=>'<section>'+group(g)+'</section>').join('')+
-    (tab===3?'<p class="note">영상 생성 도구마다 지원하는 규격과 길이가 다릅니다. 생성 전 도구의 설정도 확인하세요.</p>':'')
+  const [symbol,,keys]=db.tabs[tab]
+  const s=current().settings
+  $('#choices').innerHTML=symbol===soundTab?soundPanel(s):
+    quickChecks(symbol,s)+keys.map(key=>'<section>'+(cinema.keys.includes(key)?cinemaGroup(key):group(key))+'</section>').join('')+
+    (symbol==='settings-2'?'<p class="note">영상 생성 도구마다 지원하는 규격과 길이가 다릅니다. 생성 전 도구의 설정도 확인하세요.</p>':'')
 }
 function still(large=false,ungraded=false) {
   const {settings:s,ref}=current()
@@ -132,8 +126,11 @@ function preview(ungraded=false) {
 function fields(){
   $('#fields').innerHTML=`<div class="row heading">${icon('pencil',18)}<h2>장면 설명</h2><div class="spacer"></div>
       ${button('example','wand-sparkles','예시 채우기','mini')}</div>
-    ${db.fields.map(([key,label,sym,placeholder])=>`<label><span>${icon(sym,16)}${label}</span>
-       <textarea rows="2" data-key="${key}" placeholder="${placeholder}">${esc(current().text[key]||'')}</textarea></label>`).join('')}
+    <div id="attached">${recordChips()}</div>
+    ${db.fields.map(([key,label,sym,placeholder])=>`<div class="sceneField">
+       <div class="row"><label for="text-${key}"><span>${icon(sym,16)}${label}</span></label><div class="spacer"></div>
+       ${button('mention:'+key,'','@ 자료 삽입','mini')}</div>
+       <textarea id="text-${key}" rows="2" data-key="${key}" placeholder="${placeholder}">${esc(current().text[key]||'')}</textarea></div>`).join('')}
        ${button('empty','trash-2','설명 비우기','plain clear')}`
 }
 function render() {
@@ -170,14 +167,14 @@ function result() {
   openModal('프롬프트',`<div class="row segments">
     <div class="toggle">${button('single','','현재 컷',!allCuts?'on':'')}${button('all','','전체 컷',allCuts?'on':'')}</div>
     <div class="toggle">${button('ko','','한국어',!state.english?'on':'')}${button('en','','English',state.english?'on':'')}</div></div>
-    <textarea id="output" rows="12" aria-label="완성된 프롬프트">${esc(compose(allCuts?state.cuts:[current()],state.english))}</textarea>
-    <p class="note">${state.english?'직접 입력한 내용은 원문을 유지합니다. ':''}복사 전에 여기서 수정할 수 있어요. 변경한 문구는 저장되지 않습니다.</p>
-    <div class="row buttons">${button('json','download','프로젝트 저장','plain')}${button('txt','file-text','TXT','outline')}${button('copy','copy','복사하기','primary')}</div>`,true)
+    <textarea id="output" rows="12" aria-label="완성된 프롬프트">${esc(compose(allCuts?state.cuts:[current()],state.english,state.library))}</textarea>
+    <p class="note">${state.english?'직접 입력한 내용은 원문을 유지합니다. ':''}여기서 수정한 문구는 저장되지 않아요. 프로젝트 파일에는 보관함 전체가 포함돼요.</p>
+    <div class="row buttons">${button('json','download','프로젝트 저장','plain','보관함 전체를 포함한 프로젝트 저장')}${button('txt','file-text','TXT','outline')}${button('copy','copy','복사하기','primary')}</div>`,true)
 }
 function presets(){
   const rows=(list,custom)=>list.map(([name],i)=>`<div class="row preset">${button('apply:'+custom+':'+i,custom?'bookmark':'film',esc(name))}
     ${custom?button('delPreset:'+i,'trash-2','','small','프리셋 삭제'):''}</div>`).join('')
-  openModal('프리셋',`<p>현재 컷의 촬영 설정만 바뀌고 장면 설명은 유지돼요.</p>
+  openModal('프리셋',`<p>현재 컷의 영상과 사운드 설정만 바뀌고 장면 설명은 유지돼요.</p>
     <h3>기본 프리셋</h3>${rows(db.presets,0)}<h3>내 프리셋</h3>${rows(state.presets,1)}
     ${button('newPreset','plus','현재 설정을 프리셋으로 저장','outline full')}`)
 }
@@ -207,17 +204,27 @@ function handle(action,trigger){
   const [act,arg,idx] = action.split(':')
   const cut=current(), list=state.cuts, i=state.index, n=Number(arg)
   const name=$('#name')?.value.trim()
-  if(act!=='listen')stopPreview()
+  const record=()=>state.library.find(r=>r.id===arg)
   switch(act){
     case 'compare':preview(!trigger.classList.contains('on'));return
-    case 'clearFilm':
-      for(const k of [...cinemaKeys,'strength'])cut.settings[k]=db.defaults[k]
-      if(['optics','cineLight'].includes(cut.ref))cut.ref='shot'
-      choices();preview();save();return
-    case 'cine':cinePage=n;choices();$('#options').scrollTop=0;return
     case 'film':return updateCinema(arg,Number(idx),trigger)
     case 'strength':return updateCinema('strength',n,trigger)
-    case 'listen':return listen(arg,trigger)
+    case 'flow':cut.settings.flow=cut.settings.flow===n?0:n;choices();save();return
+    case 'unsound':cut.settings[arg]=0;choices();save();return
+    case 'resetSound':
+      for(const key of soundKeys)cut.settings[key]=db.defaults[key]
+      choices();save();return
+    case 'library':return launchLibrary()
+    case 'libraryBack':return libraryPanel()
+    case 'filter':filterKind=n;return libraryPanel()
+    case 'recordNew':return recordForm()
+    case 'record':
+      if(!dialog.open){picker=null;filterKind=-1;searchTerm=''}
+      return recordForm(record())
+    case 'remove':return confirmAction('자료 삭제',esc(record().name)+' 자료를 보관함과 연결된 모든 컷에서 삭제할까요? 본문에는 이름만 남아요.','removeYes:'+arg,'삭제')
+    case 'removeYes':return removeRecord(record())
+    case 'mention':return launchLibrary($('#text-'+arg))
+    case 'insert':return insertRecord(record())
     case 'switch':document.body.classList.toggle('editScene');return
     case 'close': return dialog.close()
     case 'guide': return openModal('사용 가이드',db.guide.map(([t,d])=>`<h3>${t}</h3><p>${d}</p>`).join(''))
@@ -233,9 +240,11 @@ function handle(action,trigger){
         cut.settings[override]=0
         if(cut.ref===override)cut.ref=cut.settings.optics?'optics':'shot'
       }
+      const clearHorizon=arg==='composition'&&index===3&&cut.settings.horizon
+      if(clearHorizon)cut.settings.horizon=0
       cut.settings[arg]=index
       if(references.includes(arg)) cut.ref=/^(shot|style|angle)-/.test(option(cut.settings,arg)[4])?arg:'shot'
-      if(override) choices()
+      if(override||clearHorizon) choices()
       else trigger.closest('section').innerHTML=group(arg)
       const selected=$('[data-act="'+action+'"]')
       selected.focus({preventScroll:true})
@@ -246,7 +255,7 @@ function handle(action,trigger){
     case 'motion':return movement()
     case 'move':cut.settings.cameraPath=0;cut.settings.motion=n;choices();save();return movement()
     case 'pause':return
-    case 'reset':return confirmAction('촬영 설정 초기화','현재 컷의 모든 촬영 설정을 기본값으로 바꿉니다. 장면 설명은 유지돼요.','resetYes','초기화')
+    case 'reset':return confirmAction('영상·사운드 설정 초기화','현재 컷의 영상과 사운드 설정을 기본값으로 바꿉니다. 장면 설명은 유지돼요.','resetYes','초기화')
     case 'resetYes':cut.settings={...db.defaults};cut.ref='shot';break
     case 'example':{
       const empty=db.fields.filter(([k])=>!cut.text[k]?.trim())
@@ -281,13 +290,13 @@ function handle(action,trigger){
       state.index=list.includes(cut)?list.indexOf(cut):Math.min(n,list.length-1)
       break
     case 'project':return editName('프로젝트 이름',state.name,'projectName',
-      '<div class="row buttons wrap">'+button('new','plus','새 프로젝트','plain')+button('import','folder-open','파일 열기','outline')+button('json','download','저장','outline')+'</div><input type="file" hidden id="load" accept=".json,application/json">')
+      '<p class="note">프로젝트 파일에는 보관함 전체가 포함돼요.</p><div class="row buttons wrap">'+button('new','plus','새 프로젝트','plain')+button('import','folder-open','파일 열기','outline')+button('json','download','저장','outline')+'</div><input type="file" hidden id="load" accept=".json,application/json">')
     case 'projectName':state.name=name||'새 프로젝트';break
     case 'json':return download(JSON.stringify(state,null,2),'json')
     case 'import':return $('#load').click()
-    case 'loadYes':state=pendingProject;pendingProject=null;tab=0;break
+    case 'loadYes':state=importLibrary(pendingProject,state.library);pendingProject=null;tab=0;break
     case 'new':return confirmAction('새 프로젝트','현재 브라우저에 저장된 컷들이 지워집니다. 필요한 경우 먼저 프로젝트를 파일로 저장하세요.','newYes','새로 만들기')
-    case 'newYes':state={...initial(),presets:state.presets};tab=0;break
+    case 'newYes':state={...initial(),library:state.library,presets:state.presets};tab=0;break
     case 'presets':return presets()
     case 'newPreset':return editName('프리셋 이름','','savePreset')
     case 'savePreset':
@@ -323,6 +332,7 @@ async function copyText(btn) {
   setTimeout(()=>btn.innerHTML=icon('copy')+'복사하기',1800)
 }
 document.addEventListener('click',e=>{
+  if(e.target.dataset?.tone)return tuneSound(e.target)
   const btn=e.target.closest('button[data-act]')
   if(btn) handle(btn.dataset.act,btn)
   if(e.target===dialog) {
@@ -332,10 +342,20 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('input',e=>{
   const key=e.target.dataset.key
-  if(key) {current().text[key]=e.target.value;save()}
+  if(e.target.dataset.tone)return tuneSound(e.target)
+  if(key){
+    const field=e.target
+    current().text[key]=field.value
+    refreshLinks();save()
+    if(e.data==='@'&&!e.isComposing&&e.inputType==='insertText'&&field.value[field.selectionStart-1]==='@'){
+      launchLibrary(field,true)
+    }
+  }
 })
 document.addEventListener('change',async e=>{
   const el=e.target
+  if(el.dataset.check)return changeCheck(el)
+  if(el.dataset.link)return linkRecord(el.dataset.link,el.checked)
   if(el.id==='seconds') {
     current().settings.duration=Math.min(120,Math.max(1,Math.round(Number(el.value)||current().settings.duration)))
     el.value=current().settings.duration
@@ -345,7 +365,7 @@ document.addEventListener('change',async e=>{
   if(el.id==='load' && el.files[0]){
     try{
       pendingProject=parseProject(await el.files[0].text())
-      confirmAction('프로젝트 열기','현재 컷과 내 프리셋을 파일에 저장된 내용으로 교체합니다.','loadYes','열기')
+      confirmAction('프로젝트 열기','컷과 프리셋을 파일 내용으로 교체하고, 보관함 자료는 합칩니다.','loadYes','열기')
     } catch {openModal('파일 열기 실패','<p>Framekit에서 저장한 프로젝트 JSON 파일을 선택해 주세요.</p>')}
   }
 })
